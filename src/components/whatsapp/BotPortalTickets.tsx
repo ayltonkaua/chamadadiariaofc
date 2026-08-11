@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { MessageSquare, Phone, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface Solicitacao {
     id: string;
@@ -24,6 +25,7 @@ export default function BotPortalTickets() {
     const escolaId = user?.escola_id || '';
     const [tickets, setTickets] = useState<Solicitacao[]>([]);
     const [loading, setLoading] = useState(true);
+    const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
 
     const loadTickets = async () => {
         if (!escolaId) return;
@@ -98,6 +100,8 @@ export default function BotPortalTickets() {
             setTickets(curr => curr.map(t => t.id === id ? { ...t, status: 'concluído' } : t));
         } catch (err: any) {
             toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+        } finally {
+            setPendingCloseId(null);
         }
     };
 
@@ -118,28 +122,28 @@ export default function BotPortalTickets() {
     };
 
     return (
-        <div className="bg-white rounded-2xl border shadow-sm h-[calc(100vh-280px)] min-h-[500px] flex flex-col overflow-hidden">
-            <div className="p-6 border-b flex justify-between items-center bg-gray-50/50">
+        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border bg-white xl:h-[calc(100dvh-220px)]">
+            <div className="flex flex-col gap-4 border-b bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div>
                     <h2 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
                         <MessageSquare className="w-5 h-5 text-indigo-500" />
                         Solicitações do Portal Aluno
                     </h2>
-                    <p className="text-sm text-slate-500 mt-1">Gerencie os tickets de suporte abertos pelos alunos.</p>
+                    <p className="mt-1 text-sm text-slate-600">Gerencie os tickets de suporte abertos pelos alunos.</p>
                 </div>
-                <Button variant="outline" onClick={loadTickets} disabled={loading} size="sm">
+                <Button variant="outline" onClick={loadTickets} disabled={loading} className="w-full sm:w-auto">
                     Atualizar
                 </Button>
             </div>
 
-            <div className="flex-1 overflow-auto p-6 bg-slate-50/30">
+            <div className="flex-1 overflow-auto bg-slate-50/30 p-4 sm:p-5">
                 {loading ? (
                     <div className="space-y-4">
                         {[1, 2, 3].map(i => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
                     </div>
                 ) : tickets.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                        <MessageSquare className="w-12 h-12 mb-3 text-slate-200" />
+                    <div className="flex h-full min-h-72 flex-col items-center justify-center px-4 text-center text-slate-600">
+                        <MessageSquare className="mb-3 h-12 w-12 text-slate-300" />
                         <p className="text-lg font-medium text-slate-600">Nenhuma solicitação encontrada</p>
                         <p className="text-sm">Os tickets abertos pelos alunos aparecerão aqui.</p>
                     </div>
@@ -150,7 +154,7 @@ export default function BotPortalTickets() {
                             const isClosed = ticket.status.toLowerCase() === 'concluído' || ticket.status.toLowerCase() === 'fechado';
 
                             return (
-                                <div key={ticket.id} className={`bg-white border rounded-xl p-5 hover:shadow-md transition-shadow relative overflow-hidden ${isClosed ? 'opacity-70 grayscale-[30%]' : ''}`}>
+                                <div key={ticket.id} className={`relative overflow-hidden rounded-xl border bg-white p-4 transition-colors hover:border-indigo-200 sm:p-5 ${isClosed ? 'bg-slate-50' : ''}`}>
                                     {ticket.status.toLowerCase() === 'aberto' && (
                                         <div className="absolute top-0 right-0 w-2 h-full bg-yellow-400" />
                                     )}
@@ -182,7 +186,7 @@ export default function BotPortalTickets() {
                                             </div>
                                         </div>
 
-                                        <div className="flex sm:flex-col gap-2 min-w-[160px]">
+                                        <div className="flex min-w-[160px] flex-col gap-2 sm:flex-row md:flex-col">
                                             <Button 
                                                 variant="default" 
                                                 className="w-full bg-[#25D366] hover:bg-[#128C7E] text-white border-0 shadow-sm transition-all"
@@ -196,7 +200,7 @@ export default function BotPortalTickets() {
                                                 <Button 
                                                     variant="outline" 
                                                     className="w-full border-slate-200 text-slate-600 hover:text-green-600 hover:border-green-200 hover:bg-green-50"
-                                                    onClick={() => handleConcluir(ticket.id)}
+                                                    onClick={() => setPendingCloseId(ticket.id)}
                                                 >
                                                     <CheckCircle2 className="w-4 h-4 mr-2" />
                                                     Marcar Concluído
@@ -210,6 +214,15 @@ export default function BotPortalTickets() {
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={pendingCloseId !== null}
+                onOpenChange={(open) => !open && setPendingCloseId(null)}
+                title="Concluir solicitação?"
+                description="O ticket será marcado como concluído e sairá da lista ativa após o período de retenção."
+                confirmLabel="Concluir ticket"
+                onConfirm={() => pendingCloseId && handleConcluir(pendingCloseId)}
+            />
         </div>
     );
 }

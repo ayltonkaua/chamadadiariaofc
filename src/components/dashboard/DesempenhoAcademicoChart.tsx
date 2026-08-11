@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList, ReferenceLine } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Aceita a lista de IDs das turmas filtradas
-export function DesempenhoAcademicoChart({ turmasIds }: { turmasIds: string[] }) {
+export function DesempenhoAcademicoChart({
+  turmasIds,
+  hasActiveFilter = false,
+}: {
+  turmasIds: string[];
+  hasActiveFilter?: boolean;
+}) {
   const { user } = useAuth();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -14,6 +20,11 @@ export function DesempenhoAcademicoChart({ turmasIds }: { turmasIds: string[] })
   useEffect(() => {
     async function fetchData() {
       if (!user?.escola_id) return;
+      if (hasActiveFilter && turmasIds.length === 0) {
+        setData([]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       
       // Busca notas trazendo também a turma do aluno para podermos filtrar
@@ -55,27 +66,30 @@ export function DesempenhoAcademicoChart({ turmasIds }: { turmasIds: string[] })
       setLoading(false);
     }
     fetchData();
-  }, [user?.escola_id, turmasIds]); // Recarrega quando os IDs das turmas mudam
+  }, [user?.escola_id, turmasIds, hasActiveFilter]); // Recarrega quando os IDs das turmas mudam
 
   if (loading) return <Skeleton className="h-[300px] w-full" />;
 
   return (
     <Card className="col-span-4 h-full shadow-sm border-gray-200">
       <CardHeader>
-        <CardTitle className="text-lg text-gray-800">Desempenho Acadêmico</CardTitle>
+        <CardTitle className="text-lg text-gray-800">Desempenho acadêmico</CardTitle>
+        <p className="text-sm text-slate-600">Média por disciplina no escopo de turmas selecionado.</p>
       </CardHeader>
       <CardContent className="pl-2 h-[300px]">
         {data.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
-              <XAxis type="number" domain={[0, 10]} hide />
+              <XAxis type="number" domain={[0, 10]} tick={{ fontSize: 11 }} />
               <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 11 }} interval={0} />
               <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '8px' }} />
+              <ReferenceLine x={6} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: 'Meta 6', fill: '#b45309', fontSize: 11 }} />
               <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={15}>
                 {data.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.media < 6 ? "#ef4444" : "#8884d8"} />
+                  <Cell key={`cell-${index}`} fill={entry.media < 6 ? "#e11d48" : "#4f46e5"} />
                 ))}
+                <LabelList dataKey="media" position="right" className="fill-slate-700 text-xs" />
               </Bar>
             </BarChart>
           </ResponsiveContainer>

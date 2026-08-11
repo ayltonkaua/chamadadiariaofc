@@ -28,4 +28,5 @@ export type {
     JustificativaPendente,
     ContactInfo,
     ContactAluno,
+    AutomationQueueStatus,
 } from './types';

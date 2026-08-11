@@ -1,41 +1,52 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
-import { supabase } from '@/integrations/supabase/client'; // Importação do Supabase
-import { Button } from '@/components/ui/button';
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import type { LucideIcon } from "lucide-react";
 import {
-  Home,
-  Users,
-  Calendar,
-  Settings,
-  LogOut,
-  Menu,
-  FileText,
-  Bell,
-  ClipboardList,
-  Plus,
-  Search,
-  UserCheck,
-  LineChart,
-  Shield,
-  BookOpen,
-  HandCoins,
-  CalendarDays,
   Archive,
-  MapPin, // Mapa de Alunos
-  ShieldAlert, // Análise de Evasão
-  MessageCircle, // Bot WhatsApp
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { FEATURE_FLAGS } from '@/config/featureFlags';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+  Bell,
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Clock3,
+  HandCoins,
+  Home,
+  LineChart,
+  LogOut,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Search,
+  Settings,
+  Shield,
+  ShieldAlert,
+  UserCheck,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { GlobalStudentSearch } from "@/components/layout/GlobalStudentSearch";
+import { FEATURE_FLAGS } from "@/config/featureFlags";
+import { useAuth } from "@/contexts/AuthContext";
+import { useEscolaConfig } from "@/contexts/EscolaConfigContext";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 
 interface SidebarProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ children }) => {
+interface NavigationItem {
+  title: string;
+  icon: LucideIcon;
+  href: string;
+  roles?: string[];
+}
+
+interface NavigationGroup {
+  label: string;
+  items: NavigationItem[];
+}
+
+const Sidebar = ({ children }: SidebarProps) => {
   const { user, logout } = useAuth();
   const { config } = useEscolaConfig();
   const location = useLocation();
@@ -43,168 +54,264 @@ const Sidebar: React.FC<SidebarProps> = ({ children }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [hasArquivos, setHasArquivos] = useState(false);
 
-  // Verificar se existem anos arquivados
   useEffect(() => {
     const checkArquivos = async () => {
       if (!user?.escola_id) return;
+
       try {
         const { count } = await supabase
-          .from('anos_letivos')
-          .select('id', { count: 'exact', head: true })
-          .eq('escola_id', user.escola_id)
-          .eq('status', 'arquivado');
+          .from("anos_letivos")
+          .select("id", { count: "exact", head: true })
+          .eq("escola_id", user.escola_id)
+          .eq("status", "arquivado");
 
         setHasArquivos((count ?? 0) > 0);
       } catch (error) {
-        console.error('Erro ao verificar arquivos:', error);
+        console.error("Erro ao verificar arquivos:", error);
       }
     };
-    checkArquivos();
+
+    void checkArquivos();
   }, [user?.escola_id]);
 
   const handleSignOut = async () => {
     try {
       await logout();
-      navigate('/login');
+      navigate("/login");
     } catch (error) {
-      console.error('Erro ao fazer logout:', error);
+      console.error("Erro ao fazer logout:", error);
     }
   };
 
-  // --- MENU PADRÃO ---
-  const menuItems = [
-    { title: 'Página Inicial', icon: Home, href: '/dashboard', description: 'Visão geral' },
+  const navGroups: NavigationGroup[] = [
     {
-      title: 'Chamadas', icon: UserCheck, href: '/dashboard',
-      subItems: [
-        { title: 'Fazer Chamada', href: '/dashboard', icon: Calendar },
-        { title: 'Histórico', href: '/dashboard', icon: ClipboardList },
-      ]
+      label: "Visão geral",
+      items: [
+        { title: "Página inicial", icon: Home, href: "/dashboard" },
+        {
+          title: "Painel do gestor",
+          icon: LineChart,
+          href: "/gestor/dashboard",
+          roles: ["admin", "diretor"],
+        },
+      ],
     },
     {
-      title: 'Alunos', icon: Users, href: '/dashboard',
-      subItems: [
-        { title: 'Gerenciar Alunos', href: '/dashboard', icon: Users },
-        { title: 'Consultar Faltas', href: '/consultar-faltas', icon: Search },
-      ]
+      label: "Acadêmico",
+      items: [
+        { title: "Turmas e chamadas", icon: UserCheck, href: "/dashboard" },
+        { title: "Faltas e atrasos", icon: Search, href: "/consultar-faltas" },
+        { title: "Registrar atrasos", icon: Clock3, href: "/registro-atrasos" },
+        { title: "Atestados", icon: ClipboardList, href: "/atestados" },
+        { title: "Disciplinas", icon: BookOpen, href: "/disciplinas" },
+        ...(FEATURE_FLAGS.MAPA_ALUNOS
+          ? [{
+              title: "Mapa de alunos",
+              icon: MapPin,
+              href: "/mapa",
+              roles: ["admin", "diretor", "coordenador"],
+            }]
+          : []),
+      ],
     },
-    { title: 'Disciplinas', icon: BookOpen, href: '/disciplinas', description: 'Grade' },
-    { title: 'Relatórios', icon: LineChart, href: '/gestor/dashboard', roles: ['admin', 'diretor'] },
-    { title: 'Busca Ativa', icon: ShieldAlert, href: '/busca-ativa' },
-    ...(FEATURE_FLAGS.MAPA_ALUNOS ? [{ title: 'Mapa de Alunos', icon: MapPin, href: '/mapa', roles: ['admin', 'diretor', 'coordenador'] }] : []),
-    { title: 'Programas Sociais', icon: HandCoins, href: '/gestor/programas', roles: ['admin', 'diretor'] },
-    { title: 'Ano Letivo', icon: CalendarDays, href: '/ano-letivo', roles: ['admin', 'diretor', 'secretario'] },
-    // Arquivos só aparece se existirem anos arquivados
-    ...(hasArquivos ? [{ title: 'Arquivos', icon: Archive, href: '/arquivos', roles: ['admin', 'diretor', 'secretario'] }] : []),
-    { title: 'Atestados', icon: ClipboardList, href: '/atestados' },
-    { title: 'Notificações', icon: Bell, href: '/notificacoes', roles: ['admin', 'diretor'] },
-    ...(FEATURE_FLAGS.WHATSAPP_BOT ? [{ title: 'Bot WhatsApp', icon: MessageCircle, href: '/gestor/whatsapp-bot', roles: ['admin', 'diretor', 'coordenador', 'secretario'] }] : []),
-    { title: 'Perfil da Escola', icon: Settings, href: '/perfil-escola', roles: ['admin'] },
-    { title: 'Acessos', icon: Shield, href: '/gestao-acesso', roles: ['admin'] },
+    {
+      label: "Relacionamento",
+      items: [
+        { title: "Busca ativa", icon: ShieldAlert, href: "/busca-ativa" },
+        ...(FEATURE_FLAGS.WHATSAPP_BOT
+          ? [{
+              title: "WhatsApp",
+              icon: MessageCircle,
+              href: "/gestor/whatsapp-bot",
+              roles: ["admin", "diretor", "coordenador", "secretario"],
+            }]
+          : []),
+        {
+          title: "Notificações",
+          icon: Bell,
+          href: "/notificacoes",
+          roles: ["admin", "diretor"],
+        },
+      ],
+    },
+    {
+      label: "Gestão",
+      items: [
+        {
+          title: "Programas sociais",
+          icon: HandCoins,
+          href: "/gestor/programas",
+          roles: ["admin", "diretor"],
+        },
+        {
+          title: "Ano letivo",
+          icon: CalendarDays,
+          href: "/ano-letivo",
+          roles: ["admin", "diretor", "secretario"],
+        },
+        ...(hasArquivos
+          ? [{
+              title: "Arquivos",
+              icon: Archive,
+              href: "/arquivos",
+              roles: ["admin", "diretor", "secretario"],
+            }]
+          : []),
+        {
+          title: "Gestão de acessos",
+          icon: Shield,
+          href: "/gestao-acesso",
+          roles: ["admin"],
+        },
+        {
+          title: "Perfil da escola",
+          icon: Settings,
+          href: "/perfil-escola",
+          roles: ["admin"],
+        },
+      ],
+    },
   ];
 
   const isActive = (href: string) => {
-    if (href === '/dashboard') return location.pathname === href;
+    if (href === "/dashboard") return location.pathname === href;
     return location.pathname.startsWith(href);
   };
 
-  const getDynamicClasses = (active: boolean) => {
-    const primaryColor = config?.cor_primaria || '#7c3aed';
-    return active
-      ? { backgroundColor: `${primaryColor}20`, color: primaryColor, borderColor: primaryColor }
-      : { color: '#374151', '&:hover': { backgroundColor: `${primaryColor}10` } };
+  const getActiveStyle = (active: boolean) => {
+    if (!active) return undefined;
+    const primaryColor = config?.cor_primaria || "#4f46e5";
+
+    return {
+      backgroundColor: `${primaryColor}14`,
+      borderColor: `${primaryColor}35`,
+      color: primaryColor,
+    };
   };
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-white text-slate-700">
-      <div className="p-4 border-b flex items-center gap-3" style={{ backgroundColor: config?.cor_secundaria || '#f9fafb' }}>
-        <div className="w-9 h-9 rounded-lg flex items-center justify-center shadow-sm" style={{ backgroundColor: config?.cor_primaria || '#7c3aed' }}>
+    <div className="flex h-full flex-col bg-white text-slate-700">
+      <div
+        className="flex items-center gap-3 border-b border-slate-200 p-4"
+        style={{ backgroundColor: config?.cor_secundaria || "#f8fafc" }}
+      >
+        <div
+          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm"
+          style={{ backgroundColor: config?.cor_primaria || "#4f46e5" }}
+        >
           {config?.url_logo ? (
-            <img src={config.url_logo} alt="Logo" className="h-6 w-6 object-contain" />
+            <img src={config.url_logo} alt="" className="h-7 w-7 object-contain" />
           ) : (
-            <Home className="h-5 w-5 text-white" />
+            <Home className="h-5 w-5 text-white" aria-hidden="true" />
           )}
         </div>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-bold text-sm truncate leading-tight" style={{ color: config?.cor_primaria }}>
-            {config?.nome || 'Chamada Diária'}
-          </h1>
-          <p className="text-[10px] text-gray-500 uppercase tracking-wider">Sistema Escolar</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold leading-tight text-slate-950">
+            {config?.nome || "Chamada Diária"}
+          </p>
+          <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+            Gestão escolar
+          </p>
         </div>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-thin">
-        {menuItems
-          .filter(item => !item.roles || item.roles.includes(user?.role || ''))
-          .map((item) => (
-            <div key={item.title} className="mb-1">
-              <Link
-                to={item.href}
-                className={cn("flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all")}
-                style={getDynamicClasses(isActive(item.href))}
-                onClick={() => setIsOpen(false)}
-              >
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span className="truncate">{item.title}</span>
-              </Link>
+      <div className="border-b border-slate-100 p-3">
+        <GlobalStudentSearch />
+      </div>
 
-              {item.subItems && (
-                <div className="ml-9 mt-1 space-y-1 border-l-2 border-slate-100 pl-2">
-                  {item.subItems.map((subItem) => (
+      <nav
+        className="flex-1 space-y-5 overflow-y-auto p-3 scrollbar-thin"
+        aria-label="Navegação principal"
+      >
+        {navGroups.map(group => {
+          const visibleItems = group.items.filter(
+            item => !item.roles || item.roles.includes(user?.role || ""),
+          );
+          if (!visibleItems.length) return null;
+
+          return (
+            <div key={group.label}>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                {group.label}
+              </p>
+              <div className="space-y-1">
+                {visibleItems.map(item => {
+                  const active = isActive(item.href);
+
+                  return (
                     <Link
-                      key={subItem.title}
-                      to={subItem.href}
-                      className={cn("flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors text-slate-500 hover:text-slate-900 hover:bg-slate-50")}
+                      key={`${group.label}-${item.title}`}
+                      to={item.href}
+                      className={cn(
+                        "flex min-h-10 items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-950",
+                        active && "font-semibold",
+                      )}
+                      style={getActiveStyle(active)}
                       onClick={() => setIsOpen(false)}
+                      aria-current={active ? "page" : undefined}
                     >
-                      <subItem.icon className="h-3.5 w-3.5" />
-                      <span>{subItem.title}</span>
+                      <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.title}</span>
                     </Link>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
-          ))}
+          );
+        })}
       </nav>
 
-      <div className="p-3 border-t bg-slate-50">
-        <Button variant="ghost" onClick={handleSignOut} className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50 gap-3">
-          <LogOut className="h-4 w-4" />
-          <span>Sair</span>
+      <div className="border-t border-slate-200 bg-slate-50 p-3">
+        <div className="mb-2 min-w-0 px-3">
+          <p className="truncate text-xs font-medium text-slate-700">
+            {user?.username || user?.email || "Usuário"}
+          </p>
+          <p className="mt-0.5 text-[10px] capitalize text-slate-500">{user?.role || "equipe"}</p>
+        </div>
+        <Button
+          variant="ghost"
+          onClick={handleSignOut}
+          className="h-10 w-full justify-start gap-3 text-red-600 hover:bg-red-50 hover:text-red-700"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Sair
         </Button>
       </div>
     </div>
   );
 
   return (
-    <div className="flex h-[100dvh] w-full bg-gray-50 overflow-hidden">
-      <aside className="hidden md:flex w-64 flex-col border-r bg-white shadow-sm z-20">
+    <div className="flex h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-50">
+      <aside className="z-20 hidden w-72 flex-col border-r border-slate-200 bg-white shadow-sm md:flex">
         <SidebarContent />
       </aside>
 
-      {/* Área Principal */}
-      <div className="flex-1 flex flex-col h-full w-full relative">
-        {/* Header Mobile INTEGRADO */}
-        <div className="md:hidden bg-white border-b border-gray-200 p-4 flex items-center sticky top-0 z-20 shadow-sm">
+      <div className="relative flex h-full min-h-0 min-w-0 w-full flex-1 flex-col">
+        <div className="sticky top-0 z-20 flex items-center border-b border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur md:hidden">
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="mr-2 -ml-2 text-slate-700">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="app-touch-target -ml-1 mr-2 text-slate-700"
+                aria-label="Abrir menu principal"
+              >
                 <Menu className="h-6 w-6" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-[85vw] max-w-xs p-0 bg-white">
+            <SheetContent side="left" className="w-[88vw] max-w-xs bg-white p-0">
               <SidebarContent />
             </SheetContent>
           </Sheet>
 
-          <div className="flex-1 flex items-center justify-center mr-8">
-            <h1 className="font-bold text-lg text-center truncate" style={{ color: config?.cor_primaria || '#7c3aed' }}>
-              {config?.nome || 'Chamada Diária'}
-            </h1>
+          <div className="mr-10 flex min-w-0 flex-1 items-center justify-center">
+            <p className="truncate text-center text-base font-bold text-slate-900">
+              {config?.nome || "Chamada Diária"}
+            </p>
           </div>
         </div>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-6 scroll-smooth overscroll-y-contain">
+        <main className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-auto p-4 pb-24 [-webkit-overflow-scrolling:touch] md:p-6 md:pb-6">
           {children}
         </main>
       </div>

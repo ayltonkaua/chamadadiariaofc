@@ -191,8 +191,8 @@ export default function RegistroAtrasosPage() {
   }, [registrosFormatados, filterAluno]);
 
   return (
-    <div className="container mx-auto p-4 max-w-6xl">
-      <div className="flex items-center justify-between mb-6">
+    <div className="app-page max-w-6xl">
+      <div className="app-page-header">
         <h1 className="text-2xl font-bold text-purple-700">Registro de Atrasos</h1>
         <Link to="/dashboard">
           <Button variant="outline" className="flex gap-2">

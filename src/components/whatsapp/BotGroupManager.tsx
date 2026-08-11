@@ -138,7 +138,7 @@ export default function BotGroupManager({ escolaId, config, isConnected, onSaveC
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                     {isFavorite(group.id) && (
-                                        <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 text-[10px]">
+                                        <Badge className="bg-amber-100 text-xs text-amber-800 hover:bg-amber-100">
                                             ⭐ Favorito
                                         </Badge>
                                     )}

@@ -171,7 +171,9 @@ const App = () => {
                         <Route path="/turmas/:turmaId/alunos" element={<GerenciarAlunosPage />} />
                         <Route path="/turmas/:turmaId/alunos/:alunoId" element={<AlunoPage />} />
                         <Route path="/gerenciar-alunos/:turmaId" element={<GerenciarAlunosPage />} />
-                        <Route path="/busca-ativa" element={<CentralBuscaAtivaPage />} />
+                        <Route element={<ProtectedRoute allowedRoles={['admin', 'diretor', 'coordenador', 'secretario', 'professor', 'super_admin']} />}>
+                          <Route path="/busca-ativa" element={<CentralBuscaAtivaPage />} />
+                        </Route>
 
                         <Route path="/historico-chamada/:turmaId" element={<HistoricoChamadaPage />} />
                         <Route path="/consultar-faltas" element={<ConsultarFaltasPage />} />

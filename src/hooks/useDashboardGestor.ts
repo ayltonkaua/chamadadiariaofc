@@ -4,7 +4,7 @@
  * Encapsulates all data fetching and filtering logic for the management dashboard.
  * Uses React Query pattern with memoized filtering.
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -30,12 +30,20 @@ interface AnoLetivoOption {
     status: string;
 }
 
+interface BuscaAtivaResumo {
+    contatado: boolean;
+    ultimoContato?: string;
+    totalContatos: number;
+    ultimoStatus?: string;
+}
+
 interface UseDashboardGestorReturn {
     // Data
     kpis: KpiData | null;
     kpisAdmin: KpiAdminData | null;
     ultimasObservacoes: UltimaObservacaoData[];
     frequenciaDisciplina: FrequenciaDisciplinaData[];
+    buscaAtivaResumo: Map<string, BuscaAtivaResumo>;
 
     // Filtered data
     filteredTurmaData: TurmaComparisonData[];
@@ -61,10 +69,13 @@ interface UseDashboardGestorReturn {
     setFiltroAnoLetivoId: (id: string) => void;
     anosLetivosDisponiveis: AnoLetivoOption[];
     activeTurmaIds: string[];
+    hasActiveClassFilter: boolean;
 
     // State
     loading: boolean;
     statusMsg: string;
+    error: string | null;
+    lastUpdated: Date | null;
 
     // Actions
     refresh: () => Promise<void>;
@@ -82,10 +93,13 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
     const [faltasPorDiaSemana, setFaltasPorDiaSemana] = useState<FaltasDiaSemanaData[]>([]);
     const [ultimasObservacoes, setUltimasObservacoes] = useState<UltimaObservacaoData[]>([]);
     const [rawFrequenciaDisciplina, setRawFrequenciaDisciplina] = useState<FrequenciaDisciplinaData[]>([]);
+    const [buscaAtivaResumo, setBuscaAtivaResumo] = useState<Map<string, BuscaAtivaResumo>>(new Map());
 
     // Loading states
     const [loading, setLoading] = useState(true);
     const [statusMsg, setStatusMsg] = useState("Inicializando...");
+    const [error, setError] = useState<string | null>(null);
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
     // Filter states
     const [turmasDisponiveis, setTurmasDisponiveis] = useState<TurmaMetadata[]>([]);
@@ -128,18 +142,20 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
         };
 
         fetchAnosLetivos();
-    }, [user?.escola_id]);
+    }, [user?.escola_id, filtroAnoLetivoId]);
 
     // Fetch all data
-    const fetchAllData = async () => {
+    const fetchAllData = useCallback(async () => {
+        if (!user?.escola_id) {
+            setError("Não foi possível identificar a escola vinculada ao usuário.");
+            setLoading(false);
+            return;
+        }
+
         try {
             setLoading(true);
+            setError(null);
             setStatusMsg("Identificando escola...");
-
-            if (!user?.escola_id) {
-                console.log("⏳ ID da escola ainda não encontrado. Aguardando...");
-                return;
-            }
 
             const activeEscolaId = user.escola_id;
             setStatusMsg("Baixando dados pedagógicos...");
@@ -156,21 +172,30 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
             setFaltasPorDiaSemana(data.faltasPorDiaSemana);
             setRawFrequenciaDisciplina(data.frequenciaDisciplina);
 
+            const alunosPrioritariosIds = [...new Set([
+                ...data.alunosRisco.map(aluno => aluno.aluno_id),
+                ...data.alunosConsecutivos.map(aluno => aluno.aluno_id),
+            ])];
+            const resumoBuscaAtiva = await gestorService.getBuscaAtivaResumo(activeEscolaId, alunosPrioritariosIds);
+            setBuscaAtivaResumo(resumoBuscaAtiva);
+
             setStatusMsg("Dados carregados.");
-            setLoading(false);
+            setLastUpdated(new Date());
 
         } catch (err) {
-            console.error("❌ Erro fatal no dashboard:", err);
+            console.error("Erro ao carregar o dashboard:", err);
             setStatusMsg("Erro ao carregar dados.");
+            setError("Parte dos indicadores não pôde ser carregada. Atualize o painel antes de tomar uma decisão.");
+        } finally {
             setLoading(false);
         }
-    };
+    }, [user?.escola_id, filtroAnoLetivoId]);
 
     useEffect(() => {
-        if (user && filtroAnoLetivoId) {
+        if (user?.escola_id && filtroAnoLetivoId) {
             fetchAllData();
         }
-    }, [user, filtroAnoLetivoId]);
+    }, [user?.escola_id, filtroAnoLetivoId, fetchAllData]);
 
     // Memoized filtering logic
     const activeTurmas = useMemo(() => {
@@ -186,27 +211,33 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
 
     const activeTurmaIds = useMemo(() => activeTurmas.map(t => t.id), [activeTurmas]);
     const activeTurmaNomes = useMemo(() => activeTurmas.map(t => t.nome), [activeTurmas]);
+    const hasActiveClassFilter = filtroTurno !== "todos" || turmasSelecionadas.length > 0;
 
     const filteredTurmaData = useMemo(() => {
         if (!rawTurmaData || rawTurmaData.length === 0) return [];
-        if (activeTurmaNomes.length === 0) return rawTurmaData;
+        if (!hasActiveClassFilter) return rawTurmaData;
         return rawTurmaData.filter(item => activeTurmaNomes.includes(item.turma_nome));
-    }, [rawTurmaData, activeTurmaNomes]);
+    }, [rawTurmaData, activeTurmaNomes, hasActiveClassFilter]);
 
     // Server-side computed — no client-side date processing needed
     const chartAusenciasSemana = faltasPorDiaSemana;
 
     const filteredAlunosRisco = useMemo(() => {
         if (!rawAlunosRisco) return [];
-        if (activeTurmaNomes.length === 0) return rawAlunosRisco;
+        if (!hasActiveClassFilter) return rawAlunosRisco;
         return rawAlunosRisco.filter(item => activeTurmaNomes.includes(item.turma_nome));
-    }, [rawAlunosRisco, activeTurmaNomes]);
+    }, [rawAlunosRisco, activeTurmaNomes, hasActiveClassFilter]);
 
     const filteredAlunosConsecutivos = useMemo(() => {
         if (!rawAlunosConsecutivos) return [];
-        if (activeTurmaNomes.length === 0) return rawAlunosConsecutivos;
+        if (!hasActiveClassFilter) return rawAlunosConsecutivos;
         return rawAlunosConsecutivos.filter(item => activeTurmaNomes.includes(item.turma_nome));
-    }, [rawAlunosConsecutivos, activeTurmaNomes]);
+    }, [rawAlunosConsecutivos, activeTurmaNomes, hasActiveClassFilter]);
+
+    useEffect(() => {
+        setRiscoCurrentPage(1);
+        setConsecutivasCurrentPage(1);
+    }, [filtroTurno, turmasSelecionadas]);
 
     const paginatedRisco = useMemo(() => {
         const start = (riscoCurrentPage - 1) * ITEMS_PER_PAGE;
@@ -224,6 +255,7 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
         kpisAdmin,
         ultimasObservacoes,
         frequenciaDisciplina: rawFrequenciaDisciplina,
+        buscaAtivaResumo,
 
         // Filtered data
         filteredTurmaData,
@@ -249,10 +281,13 @@ export function useDashboardGestor(): UseDashboardGestorReturn {
         setFiltroAnoLetivoId,
         anosLetivosDisponiveis,
         activeTurmaIds,
+        hasActiveClassFilter,
 
         // State
         loading,
         statusMsg,
+        error,
+        lastUpdated,
 
         // Actions
         refresh: fetchAllData

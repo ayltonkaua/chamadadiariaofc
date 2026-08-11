@@ -206,3 +206,33 @@ node server.js
 ```
 
 O servidor iniciará em `http://localhost:3002`.
+# Filas de automação
+
+As automações usam BullMQ + Redis quando `REDIS_URL` está configurada. Sem
+Redis, o servidor mantém o `cron.js` legado como fallback para não interromper
+os alertas existentes.
+
+## Ativação
+
+1. Aplique `supabase/migrations/20260726_automation_queue.sql`.
+2. Provisione um Redis persistente com política de eviction `noeviction`.
+3. Configure as variáveis apresentadas em `.env.example`.
+4. Inicie o bot com `AUTOMATION_QUEUE_ENABLED=true`.
+5. Confirme `GET /automation/queue/status` antes de habilitar
+   `auto_falta_imediata` para uma escola.
+6. Mantenha `LEGACY_CRON_ENABLED=false` quando a fila estiver operacional.
+
+O evento de falta imediata só é criado depois da sincronização da chamada com
+o Supabase. A entrega aguarda a tolerância configurada e consulta a presença
+novamente antes de enviar.
+
+## Operação
+
+- `GET /automation/queue/status`: saúde, contadores e execuções recentes.
+- `POST /automation/queue/pause`: pausa apenas a fila da escola solicitante.
+- `POST /automation/queue/resume`: retoma a fila da escola.
+- `POST /automation/deliveries/:id/retry`: cria uma nova tentativa auditável
+  para uma entrega em falha, dead letter ou estado incerto.
+
+O intervalo padrão é de uma mensagem a cada 20 segundos por escola. Escolas
+distintas continuam processando em paralelo.

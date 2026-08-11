@@ -14,10 +14,12 @@ const express = require('express');
 const cors = require('cors');
 const { validateEscola } = require('./supabase');
 const { initCronJobs } = require('./cron');
+const { startQueueSystem, stopQueueSystem } = require('./queue');
 const { autoStartSessions } = require('./whatsapp');
 
 const manualRoutes = require('./routes/manual');
 const alertRoutes = require('./routes/alerts');
+const automationQueueRoutes = require('./routes/automationQueue');
 
 const app = express();
 const PORT = process.env.PORT || 3002;
@@ -172,6 +174,7 @@ app.use(escolaIdMiddleware);
 // Mount routes
 app.use('/', manualRoutes);
 app.use('/', alertRoutes);
+app.use('/', automationQueueRoutes);
 
 // =====================
 // 404 Handler
@@ -201,13 +204,23 @@ app.use((err, req, res, _next) => {
 // Start Server
 // =====================
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, async () => {
     console.log(`\n🤖 Bot API running on http://localhost:${PORT}`);
     console.log(`   Health: http://localhost:${PORT}/health`);
     console.log('');
 
-    // Initialize cron jobs
-    initCronJobs();
+    // Durable queues are the primary automation engine. Legacy cron remains
+    // available as an explicit rollback while Redis/migrations are rolled out.
+    let queueStarted = false;
+    try {
+        queueStarted = await startQueueSystem();
+    } catch (error) {
+        console.error('[QUEUE] Startup failed:', error.message);
+    }
+    if (!queueStarted || process.env.LEGACY_CRON_ENABLED === 'true') {
+        console.warn('[CRON] Starting legacy scheduler fallback');
+        initCronJobs();
+    }
 
     // Auto-reconnect saved sessions after 10s (give server time to stabilize)
     setTimeout(() => {
@@ -217,3 +230,15 @@ app.listen(PORT, () => {
     }, 10000);
 });
 
+async function shutdown(signal) {
+    console.log(`\n${signal} received, closing queues and HTTP server...`);
+    server.close();
+    try {
+        await stopQueueSystem();
+    } finally {
+        process.exit(0);
+    }
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -132,41 +132,58 @@ export default function BotDashboard({
       </Card>
 
       {/* Direita: Disparo Rápido Manual */}
-      <Card className={`h-fit transition-opacity ${!isConnected ? 'opacity-50 pointer-events-none' : ''}`}>
+      <Card className="h-fit">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Send className="h-5 w-5 text-blue-500" />
+            <Send className="h-5 w-5 text-indigo-600" />
             Disparo Rápido
           </CardTitle>
           <CardDescription>
-            Envie uma mensagem imedia,ta para um único número
+            Envie uma mensagem imediata para um único número.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {!isConnected && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+            >
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              Conecte o WhatsApp para habilitar o envio de mensagens.
+            </div>
+          )}
           <div>
-            <label className="text-sm font-medium text-slate-700">Telefone Destino</label>
+            <label htmlFor="manual-phone" className="text-sm font-medium text-slate-700">
+              Telefone de destino
+            </label>
             <Input 
+              id="manual-phone"
               placeholder="Ex: 5511999999999" 
               value={manualPhone} 
               onChange={(e) => setManualPhone(e.target.value.replace(/\D/g, ''))} 
               className="mt-1.5 font-mono" 
               maxLength={15}
+              disabled={!isConnected || sendingManual}
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-slate-700">Mensagem</label>
+            <label htmlFor="manual-message" className="text-sm font-medium text-slate-700">
+              Mensagem
+            </label>
             <Textarea 
+              id="manual-message"
               placeholder="Escreva sua mensagem rápida..." 
               value={manualMessage} 
               onChange={(e) => setManualMessage(e.target.value)} 
               rows={5} 
               className="mt-1.5 resize-none" 
+              disabled={!isConnected || sendingManual}
             />
           </div>
           <Button 
             onClick={onSendManual} 
-            disabled={sendingManual || !manualPhone.trim() || !manualMessage.trim()} 
-            className="w-full bg-blue-600 hover:bg-blue-700"
+            disabled={!isConnected || sendingManual || !manualPhone.trim() || !manualMessage.trim()}
+            className="w-full"
           >
             {sendingManual ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
             Enviar Mensagem

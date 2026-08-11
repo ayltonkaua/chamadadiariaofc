@@ -1,163 +1,309 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  ChevronRight,
+  GripVertical,
+  MessageCircle,
+  PhoneOff,
+  UserRound,
+} from 'lucide-react';
+
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { MessageCircle, PhoneOff, GripVertical, AlertTriangle, ChevronDown, ChevronUp, History } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { STATUS_LABELS, type AlunoCasoBuscaAtiva } from '@/domains';
+import { cn } from '@/lib/utils';
 import { RegistrarContatoModal } from './RegistrarContatoModal';
-import type { AlunoRiscoData, AlunoFaltasConsecutivasData } from '@/domains';
 
 interface AlunoBuscaCardProps {
-    aluno: AlunoRiscoData | AlunoFaltasConsecutivasData;
-    escolaId: string;
-    telefone: string | null;
-    isConsecutiva?: boolean;
-    buscaAtivaResumo?: { contatado: boolean; ultimoContato: string | null; totalContatos: number; ultimoStatus?: string; historico?: any[] } | null;
-    onContactRegistered: (novoRegistro?: any) => void;
-    // Props for drag and drop
-    innerRef?: (element?: HTMLElement | null) => void;
-    draggableProps?: any;
-    dragHandleProps?: any;
+  aluno: AlunoCasoBuscaAtiva;
+  escolaId: string;
+  escolaNome?: string;
+  onContactRegistered: (novoRegistro?: Record<string, unknown>, casoAtualizado?: any) => void;
+  onOpenDetails: () => void;
+  onWhatsAppOpened: (templateId: string, message: string) => Promise<void>;
+  innerRef?: (element?: HTMLElement | null) => void;
+  draggableProps?: any;
+  dragHandleProps?: any;
 }
 
-export function AlunoBuscaCard({ aluno, escolaId, telefone, isConsecutiva, buscaAtivaResumo, onContactRegistered, innerRef, draggableProps, dragHandleProps }: AlunoBuscaCardProps) {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const nome = aluno.aluno_nome || 'Aluno Sem Nome';
-    
-    // Pegar iniciais do nome
-    const iniciais = nome.split(' ').slice(0, 2).map((n: string) => n[0]).join('').toUpperCase();
-    
-    const faltasSeguidas = 'contagem_faltas_consecutivas' in aluno ? aluno.contagem_faltas_consecutivas : 0;
-    const totalFaltas = 'total_faltas' in aluno ? aluno.total_faltas : 0;
+const templates = [
+  {
+    id: 'ACOLHIMENTO_INICIAL',
+    nome: 'Acolhimento inicial',
+    texto:
+      'Olá, {responsavel}. Aqui é da equipe da {escola}. Percebemos que {aluno} não conseguiu participar das últimas aulas e queremos saber como vocês estão. Há alguma dificuldade em que a escola possa ajudar? Se for mais fácil, pode responder por áudio.',
+  },
+  {
+    id: 'ESCUTA_BARREIRA',
+    nome: 'Entender a dificuldade',
+    texto:
+      'Oi, {responsavel}. Passando para acompanhar {aluno}. Nossa intenção é apoiar, não cobrar. Alguma destas situações está dificultando a frequência: saúde, transporte, rotina de trabalho, dificuldade nas aulas ou outra situação? Se preferir, pode contar com suas próprias palavras.',
+  },
+  {
+    id: 'PLANO_RETORNO',
+    nome: 'Confirmar plano de retorno',
+    texto:
+      'Obrigado por nos contar, {responsavel}. Queremos combinar com vocês um caminho seguro para o retorno de {aluno}. A escola continuará acompanhando e pode ajudar a organizar os próximos passos. Qual data seria possível para conversarmos ou planejarmos esse retorno?',
+  },
+] as const;
 
-    // Tratar o telefone para WhatsApp
-    const limparTelefone = (tel: string | null) => tel ? tel.replace(/\D/g, '') : '';
-    const numLimpo = limparTelefone(telefone);
-    const isTelefoneValido = numLimpo.length >= 10;
+const riskStyles = {
+  CRITICO: 'border-l-rose-500',
+  ALTO: 'border-l-orange-500',
+  MEDIO: 'border-l-amber-400',
+  OBSERVACAO: 'border-l-sky-500',
+};
 
-    const abrirWhatsApp = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (!isTelefoneValido) return;
-        const texto = `Olá, sou da coordenação da escola. Notamos ausências recentes do(a) aluno(a) ${nome} e gostaríamos de saber se está tudo bem.`;
-        window.open(`https://wa.me/55${numLimpo}?text=${encodeURIComponent(texto)}`, '_blank');
-    };
+const riskBadgeStyles = {
+  CRITICO: 'border-rose-200 bg-rose-50 text-rose-700',
+  ALTO: 'border-orange-200 bg-orange-50 text-orange-700',
+  MEDIO: 'border-amber-200 bg-amber-50 text-amber-700',
+  OBSERVACAO: 'border-sky-200 bg-sky-50 text-sky-700',
+};
 
-    // Recidivism logic
-    const isRecidivism = isConsecutiva && buscaAtivaResumo && buscaAtivaResumo.totalContatos > 0;
+export function AlunoBuscaCard({
+  aluno,
+  escolaId,
+  escolaNome = 'escola',
+  onContactRegistered,
+  onOpenDetails,
+  onWhatsAppOpened,
+  innerRef,
+  draggableProps,
+  dragHandleProps,
+}: AlunoBuscaCardProps) {
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState(templates[0].id);
+  const [message, setMessage] = useState('');
 
-    return (
-        <Card 
-            ref={innerRef}
-            {...draggableProps}
-            className={`transition-all border hover:shadow-md bg-white overflow-hidden relative cursor-grab active:cursor-grabbing w-full ${isConsecutiva ? 'border-red-300' : 'border-amber-300'}`}
-        >
-            <CardContent className="p-3">
-                <div className="flex gap-2">
-                    {/* Avatar / Initials */}
-                    <div className="flex-shrink-0">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm text-white ${isConsecutiva ? 'bg-red-500' : 'bg-amber-500'}`}>
-                            {iniciais}
-                        </div>
-                    </div>
-                
-                    {/* Main Info */}
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between">
-                            <div className="truncate">
-                                <h3 className="font-semibold text-gray-900 text-sm truncate" title={nome}>{nome}</h3>
-                                <div className="text-xs text-gray-500 truncate">{aluno.turma_nome || 'Sem Turma'}</div>
-                            </div>
-                            
-                            {/* Drag Handle */}
-                            <div {...dragHandleProps} className="text-gray-300 hover:text-gray-500 p-1 -mr-2 -mt-1 cursor-grab active:cursor-grabbing">
-                                <GripVertical className="h-4 w-4" />
-                            </div>
-                        </div>
+  const iniciais = aluno.aluno_nome
+    .split(' ')
+    .slice(0, 2)
+    .map(nome => nome[0])
+    .join('')
+    .toUpperCase();
 
-                        {/* Badges / Metrics */}
-                        <div className="flex flex-wrap gap-1 mt-2">
-                            {isConsecutiva ? (
-                                <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4 font-bold bg-red-100 text-red-700 hover:bg-red-200 border-red-200">
-                                    {faltasSeguidas} faltas seguidas
-                                </Badge>
-                            ) : (
-                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 bg-amber-50 text-amber-700 border-amber-200">
-                                    {totalFaltas} faltas (Global)
-                                </Badge>
-                            )}
-                            
-                            {isRecidivism && (
-                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-medium flex items-center gap-1 bg-violet-50 text-violet-700 border-violet-200">
-                                    <AlertTriangle className="h-2.5 w-2.5" />
-                                    Recaída ({buscaAtivaResumo.totalContatos}x)
-                                </Badge>
-                            )}
-                        </div>
-                    </div>
-                </div>
+  const numeroLimpo = aluno.telefone?.replace(/\D/g, '') || '';
+  const telefoneValido = numeroLimpo.length >= 10;
+  const numeroWhatsApp = numeroLimpo.startsWith('55') ? numeroLimpo : `55${numeroLimpo}`;
 
-                {/* Footer Actions / Info */}
-                <div className="mt-3 pt-3 border-t flex flex-col gap-2">
-                    {buscaAtivaResumo?.contatado ? (
-                        <div className="flex items-center justify-between">
-                            <div className="text-[10px] text-gray-500 flex items-center gap-1">
-                                <History className="h-3 w-3" />
-                                Último: {new Date(buscaAtivaResumo.ultimoContato!).toLocaleDateString('pt-BR')}
-                            </div>
-                            <button 
-                                onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }} 
-                                className="text-[10px] text-blue-600 hover:text-blue-800 flex items-center font-medium bg-blue-50 px-2 py-1 rounded"
-                            >
-                                {isExpanded ? 'Ocultar' : 'Ver Histórico'}
-                                {isExpanded ? <ChevronUp className="h-3 w-3 ml-0.5" /> : <ChevronDown className="h-3 w-3 ml-0.5" />}
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="text-[10px] text-gray-400 italic">Nenhum contato registrado</div>
-                    )}
+  const renderTemplate = (templateId: string) => {
+    const template = templates.find(item => item.id === templateId) || templates[0];
+    return template.texto
+      .replaceAll('{responsavel}', aluno.nome_responsavel || 'responsável')
+      .replaceAll('{aluno}', aluno.aluno_nome)
+      .replaceAll('{escola}', escolaNome);
+  };
 
-                    <div className="flex gap-2 w-full pt-1">
-                        {isTelefoneValido ? (
-                            <Button size="sm" variant="outline" className="flex-1 h-7 text-xs bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-800" onClick={abrirWhatsApp}>
-                                <MessageCircle className="w-3 h-3 mr-1" />
-                                Zap
-                            </Button>
-                        ) : (
-                            <Button size="sm" variant="outline" disabled className="flex-1 h-7 text-xs text-gray-400 bg-gray-50">
-                                <PhoneOff className="w-3 h-3 mr-1" />
-                                S/ Num
-                            </Button>
-                        )}
-                        <RegistrarContatoModal 
-                            alunoId={aluno.aluno_id} 
-                            nomeAluno={nome} 
-                            escolaId={escolaId} 
-                            onSuccess={onContactRegistered} 
-                        />
-                    </div>
-                </div>
+  const openMessage = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    const initial = templates[0].id;
+    setSelectedTemplate(initial);
+    setMessage(renderTemplate(initial));
+    setMessageOpen(true);
+  };
 
-                {/* Timeline Expansion */}
-                {isExpanded && buscaAtivaResumo?.historico && (
-                    <div className="mt-3 pt-3 border-t bg-gray-50/50 -mx-3 -mb-3 p-3">
-                        <div className="space-y-4 relative before:absolute before:inset-0 before:ml-2 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
-                            {buscaAtivaResumo.historico.map((h: any, i: number) => (
-                                <div key={i} className="relative pl-6">
-                                    <span className="absolute left-0 top-1.5 w-4 h-4 rounded-full bg-white border-2 border-blue-400 ring-2 ring-transparent flex items-center justify-center" />
-                                    <div className="text-[10px] font-bold text-gray-600 mb-0.5 uppercase tracking-wider flex justify-between">
-                                        <span>{new Date(h.data_contato).toLocaleString('pt-BR')}</span>
-                                        {h.status_funil && <span className="text-blue-600">{h.status_funil.replace(/_/g, ' ')}</span>}
-                                    </div>
-                                    <div className="text-xs font-semibold text-gray-800">{h.forma_contato} <span className="font-normal text-gray-500">por {h.monitor_responsavel || 'Sistema'}</span></div>
-                                    <div className="text-xs text-gray-600 mt-1 bg-white p-2 rounded shadow-sm border border-gray-100 relative">
-                                        <div className="absolute -left-1.5 top-2 w-1.5 h-1.5 bg-white border-l border-t border-gray-100 rotate-45" />
-                                        "{h.justificativa_faltas}"
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+  const changeTemplate = (templateId: string) => {
+    setSelectedTemplate(templateId);
+    setMessage(renderTemplate(templateId));
+  };
+
+  const sendToWhatsApp = async () => {
+    if (!telefoneValido) return;
+    window.open(
+      `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(message)}`,
+      '_blank',
+      'noopener,noreferrer',
     );
+    await onWhatsAppOpened(selectedTemplate, message);
+    setMessageOpen(false);
+  };
+
+  const followUpLabel = useMemo(() => {
+    if (!aluno.caso.proximo_follow_up) return null;
+    return new Date(aluno.caso.proximo_follow_up).toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }, [aluno.caso.proximo_follow_up]);
+
+  return (
+    <>
+      <Card
+        ref={innerRef}
+        {...draggableProps}
+        onClick={onOpenDetails}
+        className={cn(
+          'w-full cursor-pointer overflow-hidden border border-slate-200 border-l-4 bg-white shadow-none transition hover:border-slate-300 hover:shadow-md',
+          riskStyles[aluno.nivel],
+        )}
+      >
+        <CardContent className="p-4">
+          <div className="flex gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white">
+              {iniciais}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-slate-950" title={aluno.aluno_nome}>
+                    {aluno.aluno_nome}
+                  </h3>
+                  <p className="truncate text-xs text-slate-500">{aluno.turma_nome}</p>
+                </div>
+                <button
+                  {...dragHandleProps}
+                  type="button"
+                  className="-mr-2 -mt-2 min-h-9 min-w-9 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  aria-label={`Mover caso de ${aluno.aluno_nome}`}
+                  onClick={event => event.stopPropagation()}
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Badge variant="outline" className={cn('text-[10px]', riskBadgeStyles[aluno.nivel])}>
+                  Risco {aluno.score} · {aluno.nivel.toLowerCase()}
+                </Badge>
+                {aluno.followUpVencido && (
+                  <Badge variant="outline" className="border-rose-200 bg-rose-50 text-[10px] text-rose-700">
+                    <AlertTriangle className="mr-1 h-3 w-3" /> Follow-up vencido
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-lg bg-slate-50 p-2.5">
+            <p className="line-clamp-2 text-xs font-medium text-slate-700">
+              {aluno.motivos.slice(0, 2).join(' · ')}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {STATUS_LABELS[aluno.caso.status]}
+              {aluno.resumo?.ultimoContato
+                ? ` · último contato ${new Date(aluno.resumo.ultimoContato).toLocaleDateString('pt-BR')}`
+                : ' · nenhum contato'}
+            </p>
+          </div>
+
+          {(aluno.caso.responsavel_nome || followUpLabel) && (
+            <div className="mt-3 grid gap-1 text-[11px] text-slate-600">
+              {aluno.caso.responsavel_nome && (
+                <span className="flex items-center gap-1.5">
+                  <UserRound className="h-3.5 w-3.5 text-slate-400" />
+                  {aluno.caso.responsavel_nome}
+                </span>
+              )}
+              {followUpLabel && (
+                <span className={cn('flex items-center gap-1.5', aluno.followUpVencido && 'font-semibold text-rose-700')}>
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  {followUpLabel}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+            {telefoneValido ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-9 flex-1 border-emerald-200 bg-emerald-50 text-xs text-emerald-700 hover:bg-emerald-100"
+                onClick={openMessage}
+              >
+                <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
+                Mensagem
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled className="min-h-9 flex-1 text-xs">
+                <PhoneOff className="mr-1.5 h-3.5 w-3.5" />
+                Sem número
+              </Button>
+            )}
+
+            <div onClick={event => event.stopPropagation()}>
+              <RegistrarContatoModal
+                alunoId={aluno.aluno_id}
+                nomeAluno={aluno.aluno_nome}
+                escolaId={escolaId}
+                caso={aluno.caso}
+                onSuccess={onContactRegistered}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="mt-3 flex min-h-8 w-full items-center justify-center gap-1 text-xs font-medium text-indigo-700"
+            onClick={event => {
+              event.stopPropagation();
+              onOpenDetails();
+            }}
+          >
+            Ver contexto completo <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </CardContent>
+      </Card>
+
+      <Dialog open={messageOpen} onOpenChange={setMessageOpen}>
+        <DialogContent className="sm:max-w-[620px]">
+          <DialogHeader>
+            <DialogTitle>Mensagem acolhedora</DialogTitle>
+            <DialogDescription>
+              Escolha uma abordagem e revise o texto antes de abrir o WhatsApp.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-3">
+            <div className="grid gap-2 sm:grid-cols-3">
+              {templates.map(template => (
+                <button
+                  key={template.id}
+                  type="button"
+                  onClick={() => changeTemplate(template.id)}
+                  className={cn(
+                    'min-h-12 rounded-lg border px-3 py-2 text-left text-xs font-medium transition',
+                    selectedTemplate === template.id
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                  )}
+                >
+                  {template.nome}
+                </button>
+              ))}
+            </div>
+            <Textarea value={message} onChange={event => setMessage(event.target.value)} rows={7} />
+            <p className="text-xs text-slate-500">
+              Abrir o WhatsApp será registrado como tentativa, não como mensagem entregue.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMessageOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={sendToWhatsApp} disabled={!message.trim()} className="bg-emerald-600 hover:bg-emerald-700">
+              <MessageCircle className="mr-2 h-4 w-4" />
+              Abrir WhatsApp
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }

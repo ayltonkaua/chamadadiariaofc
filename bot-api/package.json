@@ -11,9 +11,11 @@
         "@ryuu-reinzz/button-helper": "^2.2.3",
         "@supabase/supabase-js": "^2.49.4",
         "@whiskeysockets/baileys": "^6.7.16",
+        "bullmq": "^5.81.2",
         "cors": "^2.8.5",
         "dotenv": "^16.4.7",
         "express": "^4.21.2",
+        "ioredis": "^5.11.1",
         "node-cron": "^3.0.3",
         "qrcode": "^1.5.4"
     },

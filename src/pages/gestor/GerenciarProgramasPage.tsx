@@ -162,8 +162,8 @@ export default function GerenciarProgramasPage() {
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="app-page">
+            <div className="app-page-header">
                 <div>
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Programas Sociais</h1>
                     <p className="text-gray-500">Gerencie benefícios e importações de planilhas.</p>

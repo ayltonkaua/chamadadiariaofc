@@ -51,8 +51,8 @@ const ArquivosListPage: React.FC = () => {
     }
 
     return (
-        <div className="container mx-auto py-6 px-4 space-y-6">
-            <div className="flex items-center gap-3">
+        <div className="app-page">
+            <div className="app-page-header">
                 <div className="p-2 bg-orange-100 rounded-lg">
                     <Archive className="h-6 w-6 text-orange-600" />
                 </div>

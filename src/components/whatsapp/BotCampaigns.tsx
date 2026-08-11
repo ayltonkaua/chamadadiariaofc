@@ -12,6 +12,7 @@ import BulkImportTab from './BulkImportTab';
 import AiMessageGenerator from './AiMessageGenerator';
 import BotGroupManager from './BotGroupManager';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface BotCampaignsProps {
   turmas: Turma[];
@@ -53,6 +54,7 @@ export default function BotCampaigns({
   const [activeTab, setActiveTab] = useState<'turmas' | 'groups' | 'import' | 'history'>('turmas');
   const [selectedTurmaId, setSelectedTurmaId] = useState<string>('');
   const [campaignMessage, setCampaignMessage] = useState('');
+  const [confirmCampaignOpen, setConfirmCampaignOpen] = useState(false);
 
   // Group Dispatch State
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
@@ -80,41 +82,42 @@ export default function BotCampaigns({
 
   const handleStartCampaign = async () => {
     if (!selectedTurmaId || !campaignMessage.trim()) return;
+    setConfirmCampaignOpen(false);
     await onSendToGroup(selectedTurmaId, campaignMessage);
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
       
       {/* Sidebar / Navegação de Campanhas */}
-      <div className="lg:col-span-1 space-y-2">
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:col-span-1 lg:block lg:space-y-2 lg:overflow-visible">
         <Button 
             variant={activeTab === 'turmas' ? 'default' : 'ghost'} 
-            className={`w-full justify-start ${activeTab === 'turmas' ? 'bg-indigo-600 hover:bg-indigo-700' : ''}`}
+            className={`shrink-0 justify-start lg:w-full ${activeTab === 'turmas' ? 'bg-indigo-600 hover:bg-indigo-700' : ''}`}
             onClick={() => setActiveTab('turmas')}
         >
           <UsersRound className="mr-2 h-4 w-4" /> Disparo p/ Turmas
         </Button>
         <Button 
             variant={activeTab === 'groups' ? 'default' : 'ghost'} 
-            className={`w-full justify-start ${activeTab === 'groups' ? 'bg-amber-500 hover:bg-amber-600 text-white' : ''}`}
+            className={`shrink-0 justify-start lg:w-full ${activeTab === 'groups' ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''}`}
             onClick={() => setActiveTab('groups')}
         >
           <Star className="mr-2 h-4 w-4" /> Disparo p/ Grupos
           {favoriteGroups.length > 0 && (
-            <Badge className="ml-auto bg-amber-100 text-amber-700 hover:bg-amber-100 text-[10px]">{favoriteGroups.length}</Badge>
+            <Badge className="ml-auto bg-amber-100 text-xs text-amber-800 hover:bg-amber-100">{favoriteGroups.length}</Badge>
           )}
         </Button>
         <Button 
             variant={activeTab === 'import' ? 'default' : 'ghost'} 
-            className={`w-full justify-start ${activeTab === 'import' ? 'bg-indigo-600 hover:bg-indigo-700' : ''}`}
+            className={`shrink-0 justify-start lg:w-full ${activeTab === 'import' ? 'bg-indigo-600 hover:bg-indigo-700' : ''}`}
             onClick={() => setActiveTab('import')}
         >
           <Send className="mr-2 h-4 w-4" /> Importação em Massa (Excel)
         </Button>
         <Button 
             variant={activeTab === 'history' ? 'default' : 'ghost'} 
-            className={`w-full justify-start ${activeTab === 'history' ? 'bg-slate-800 hover:bg-slate-900 text-white' : ''}`}
+            className={`shrink-0 justify-start lg:w-full ${activeTab === 'history' ? 'bg-slate-800 hover:bg-slate-900 text-white' : ''}`}
             onClick={() => { setActiveTab('history'); onRefreshLogs(); }}
         >
           <History className="mr-2 h-4 w-4" /> Todos os Registros (Log)
@@ -184,8 +187,8 @@ export default function BotCampaigns({
                              <AiMessageGenerator 
                                  isModal 
                                  triggerButton={
-                                     <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-indigo-500 hover:bg-indigo-100 rounded-full" title="Melhorar texto com IA">
-                                         <Sparkles className="h-3.5 w-3.5" />
+                                     <Button type="button" size="icon" variant="ghost" className="text-indigo-600 hover:bg-indigo-100 rounded-full" title="Melhorar texto com IA" aria-label="Melhorar texto com inteligência artificial">
+                                         <Sparkles className="h-4 w-4" />
                                      </Button>
                                  }
                                  onSelectMessage={setCampaignMessage}
@@ -207,7 +210,7 @@ export default function BotCampaigns({
                      )}
 
                      <Button 
-                       onClick={handleStartCampaign} 
+                       onClick={() => setConfirmCampaignOpen(true)}
                        disabled={sendingGroup || !isConnected || !campaignMessage.trim()}
                        className="w-full bg-indigo-600 hover:bg-indigo-700 h-11 text-base shadow-sm"
                      >
@@ -354,7 +357,7 @@ export default function BotCampaigns({
                               </div>
                            )}
                            {log.status === 'enviado' && (
-                               <div className="mt-2 flex items-center gap-1 text-[10px] text-green-600 font-medium">
+                               <div className="mt-2 flex items-center gap-1 text-xs text-green-700 font-medium">
                                    <CheckCircle2 className="h-3 w-3" /> Transmitido com Sucesso
                                </div>
                            )}
@@ -367,6 +370,16 @@ export default function BotCampaigns({
         )}
 
       </div>
+
+      <ConfirmDialog
+        open={confirmCampaignOpen}
+        onOpenChange={setConfirmCampaignOpen}
+        title="Confirmar disparo para a turma"
+        description={`Revise antes de enviar: ${selectedTurma?.alunos_com_telefone || 0} mensagens serão colocadas na fila para ${selectedTurma?.nome || 'a turma selecionada'}. Esta ação não poderá ser desfeita após o início.`}
+        confirmLabel="Confirmar e iniciar"
+        onConfirm={handleStartCampaign}
+        loading={sendingGroup}
+      />
     </div>
   );
 }
@@ -375,7 +388,7 @@ export default function BotCampaigns({
 function ProgressMonitor({ progress }: { progress: SendProgress }) {
     if (!progress) return null;
     return (
-        <div className="bg-white rounded-lg p-4 border border-indigo-100 shadow-sm mt-4">
+        <div className="mt-4 rounded-lg border border-indigo-100 bg-white p-4" role="status" aria-live="polite">
             <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold text-indigo-700 uppercase">Progresso (Background)</span>
                 <span className="text-xs font-semibold text-slate-600">{Math.round(progress.percentComplete)}%</span>
@@ -388,8 +401,8 @@ function ProgressMonitor({ progress }: { progress: SendProgress }) {
             </div>
             <div className="flex justify-between mt-3 text-xs text-slate-500">
                 <span>Enviadas: <strong>{progress.sent}</strong> / {progress.total}</span>
-                {progress.failed > 0 && <span className="text-red-500 font-medium">Falhas: {progress.failed}</span>}
-                <span className="text-slate-400">Restam ~{Math.ceil(progress.estimatedRemainingMs / 1000)}s</span>
+                {progress.failed > 0 && <span className="text-red-700 font-medium">Falhas: {progress.failed}</span>}
+                <span className="text-slate-600">Restam ~{Math.ceil(progress.estimatedRemainingMs / 1000)}s</span>
             </div>
         </div>
     );

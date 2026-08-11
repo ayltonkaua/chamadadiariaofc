@@ -169,14 +169,14 @@ export default function ConsultarFaltasPage() {
   };
 
   return (
-    <div className="container mx-auto p-4 max-w-6xl">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
+    <div className="app-page max-w-6xl">
+      <div className="app-page-header">
         <h1 className="text-2xl font-bold text-purple-700">Consultar Faltas e Atrasos</h1>
         <div className="flex items-center gap-2">
           <Label htmlFor="escola-select">Escola:</Label>
           <select
             id="escola-select"
-            className="border rounded px-2 py-1"
+            className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
             value={escolaSelecionada}
             onChange={e => setEscolaSelecionada(e.target.value)}
             disabled={escolasLoading}
@@ -187,7 +187,7 @@ export default function ConsultarFaltasPage() {
           </select>
         </div>
         <Link to="/dashboard">
-          <Button variant="outline" className="flex gap-2">
+          <Button variant="outline" className="h-11 gap-2">
             <ArrowLeft size={18} /> Voltar ao Dashboard
           </Button>
         </Link>
@@ -195,7 +195,7 @@ export default function ConsultarFaltasPage() {
 
       <div className="grid gap-6">
         {/* Cards de Resumo */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total de Atrasos</CardTitle>
@@ -226,7 +226,7 @@ export default function ConsultarFaltasPage() {
         </div>
 
         {/* Busca */}
-        <div className="relative">
+        <div className="relative rounded-xl border border-slate-200 bg-slate-50/80 p-3">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-500" />
           <Input
             type="text"

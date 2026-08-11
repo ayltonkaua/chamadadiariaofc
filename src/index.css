@@ -108,10 +108,6 @@
 }
 
 /* Transições suaves para mudanças de tema */
-* {
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
 /* Scrollbar personalizada com tema da escola */
 ::-webkit-scrollbar {
   width: 8px;
@@ -138,7 +134,8 @@
 
 /* Placeholder com tema da escola */
 ::placeholder {
-  color: var(--escola-primary-light);
+  color: #64748b;
+  opacity: 1;
 }
 
 /* Loading spinner com tema da escola */
@@ -251,7 +248,7 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    --background: 210 40% 98%;
     --foreground: 222.2 84% 4.9%;
 
     --card: 0 0% 100%;
@@ -260,7 +257,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 267 68% 74%;
+    --primary: 243 75% 59%;
     --primary-foreground: 210 40% 98%;
 
     --secondary: 270 25% 54%;
@@ -277,9 +274,9 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 267 68% 74%;
+    --ring: 239 84% 67%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
     --sidebar-background: 0 0% 98%;
 
@@ -345,6 +342,54 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-slate-50 text-foreground antialiased;
+    min-width: 320px;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 3px solid #818cf8;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .app-page {
+    @apply mx-auto min-h-0 w-full max-w-[1600px] space-y-5 px-0 py-2 sm:space-y-6 sm:py-4;
+  }
+
+  .app-page-header {
+    @apply flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:px-6;
+  }
+
+  .app-section {
+    @apply overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm;
+  }
+
+  .app-kpi-grid {
+    @apply grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4;
+  }
+
+  .app-touch-target {
+    @apply min-h-11 min-w-11;
+  }
+
+  .app-table-wrap {
+    @apply overflow-x-auto rounded-xl border border-slate-200;
+  }
+
+  .app-muted-panel {
+    @apply rounded-xl border border-slate-200 bg-slate-50/80;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

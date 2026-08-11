@@ -73,23 +73,34 @@ describe('gestorService', () => {
     });
 
     describe('getDashboardData', () => {
-        it('should call all 6 RPCs in parallel', async () => {
+        it('should call all 8 dashboard RPCs in parallel', async () => {
             await gestorService.getDashboardData('escola-123');
 
-            expect(mockRpc).toHaveBeenCalledWith('get_escola_kpis', { _escola_id: 'escola-123' });
+            expect(mockRpc).toHaveBeenCalledWith('get_escola_kpis', {
+                _escola_id: 'escola-123',
+                _ano_letivo_id: null,
+            });
             expect(mockRpc).toHaveBeenCalledWith('get_kpis_administrativos', { _escola_id: 'escola-123' });
             expect(mockRpc).toHaveBeenCalledWith('get_comparativo_turmas', { p_escola_id: 'escola-123', p_ano_letivo_id: null });
-            expect(mockRpc).toHaveBeenCalledWith('get_alunos_em_risco_anual', { limite_faltas: 5, _escola_id: 'escola-123' });
+            expect(mockRpc).toHaveBeenCalledWith('get_alunos_em_risco_anual', {
+                limite_faltas: 5,
+                _escola_id: 'escola-123',
+                _ano_letivo_id: null,
+            });
             expect(mockRpc).toHaveBeenCalledWith('get_alunos_faltas_consecutivas', { dias_seguidos: 3, _escola_id: 'escola-123' });
             expect(mockRpc).toHaveBeenCalledWith('get_ultimas_observacoes', { limite: 10, _escola_id: 'escola-123' });
             expect(mockRpc).toHaveBeenCalledWith('get_frequencia_por_disciplina', { p_escola_id: 'escola-123', p_ano_letivo_id: null });
+            expect(mockRpc).toHaveBeenCalledWith('get_faltas_por_dia_semana', {
+                _escola_id: 'escola-123',
+                _dias: 15,
+                _ano_letivo_id: null,
+            });
         });
 
-        it('should also query turmas and presencas tables', async () => {
+        it('should query the turmas metadata table', async () => {
             await gestorService.getDashboardData('escola-123');
 
             expect(mockFrom).toHaveBeenCalledWith('turmas');
-            expect(mockFrom).toHaveBeenCalledWith('presencas');
         });
 
         it('should return structured dashboard data', async () => {
@@ -113,7 +124,7 @@ describe('gestorService', () => {
             expect(result.alunosConsecutivos).toEqual([]);
             expect(result.ultimasObservacoes).toEqual([]);
             expect(result.turmasDisponiveis).toEqual([]);
-            expect(result.presencasRecentes).toEqual([]);
+            expect(result.faltasPorDiaSemana).toEqual([]);
             expect(result.frequenciaDisciplina).toEqual([]);
         });
 

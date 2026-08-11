@@ -130,7 +130,7 @@ const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full min-h-screen flex-col gap-4 bg-gray-50">
+      <div className="flex min-h-56 flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-white">
         <Loader2 className="h-10 w-10 animate-spin" style={{ color: corPrimaria }} />
         <p className="text-gray-500 font-medium">Carregando seus dados...</p>
       </div>
@@ -138,10 +138,10 @@ const Dashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="p-4 sm:p-6 lg:p-8 pb-24 animate-in fade-in duration-500">
+    <div className="app-page">
+      <div className="contents">
         {/* Header */}
-        <div className="flex flex-col gap-4 mb-6 sm:mb-8">
+        <div className="app-page-header">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
@@ -169,12 +169,12 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Info Cards */}
-        <div className="mb-6 sm:mb-8">
+        <div>
           <InfoCards />
         </div>
 
         {/* Turmas Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="app-section">
           {/* Section Header */}
           <div className="p-4 sm:p-6 border-b border-gray-100">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

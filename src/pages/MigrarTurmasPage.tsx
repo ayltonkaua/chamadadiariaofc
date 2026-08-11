@@ -340,9 +340,9 @@ const MigrarTurmasPage: React.FC = () => {
     }
 
     return (
-        <div className="container mx-auto py-6 px-4 max-w-3xl">
+        <div className="app-page max-w-3xl">
             {/* Header */}
-            <div className="flex items-center gap-3 mb-6">
+            <div className="app-page-header">
                 <Button variant="ghost" size="icon" onClick={() => navigate('/ano-letivo')}>
                     <ArrowLeft className="h-5 w-5" />
                 </Button>

@@ -121,7 +121,7 @@ export default function BotCadastroResponsavel() {
     const fetchCadastros = async () => {
         if (!escolaId) return;
         try {
-            // @ts-ignore — tabela nova não está nos tipos auto-gerados
+            // @ts-expect-error — tabela nova não está nos tipos auto-gerados
             const { data, error } = await supabase
                 .from('whatsapp_pre_cadastros')
                 .select(`
@@ -179,7 +179,7 @@ export default function BotCadastroResponsavel() {
             }
 
             // 1. Atualizar o aluno
-            // @ts-ignore
+            // @ts-expect-error — tabela nova não está nos tipos auto-gerados
             const { error: updateError } = await supabase
                 .from('alunos')
                 .update(updatePayload)
@@ -188,7 +188,7 @@ export default function BotCadastroResponsavel() {
             if (updateError) throw updateError;
 
             // 2. Marcar como aprovado
-            // @ts-ignore
+            // @ts-expect-error — tabela nova não está nos tipos auto-gerados
             const { error: statusError } = await supabase
                 .from('whatsapp_pre_cadastros')
                 .update({
@@ -244,7 +244,7 @@ export default function BotCadastroResponsavel() {
         setRejectDialogOpen(false);
 
         try {
-            // @ts-ignore
+            // @ts-expect-error — tabela nova não está nos tipos auto-gerados
             const { error } = await supabase
                 .from('whatsapp_pre_cadastros')
                 .update({
@@ -314,7 +314,7 @@ export default function BotCadastroResponsavel() {
                     </div>
                     <div>
                         <h2 className="text-lg font-bold text-slate-800">Cadastro de Responsáveis</h2>
-                        <p className="text-xs text-slate-500">Pré-cadastros recebidos via WhatsApp aguardando aprovação</p>
+                        <p className="text-sm text-slate-600">Pré-cadastros recebidos via WhatsApp aguardando aprovação</p>
                     </div>
                     {pendentesCount > 0 && (
                         <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100 border-orange-200 ml-2">
@@ -323,9 +323,9 @@ export default function BotCadastroResponsavel() {
                     )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto lg:flex-row lg:items-center">
                     {/* Filtros */}
-                    <div className="flex bg-slate-100 rounded-lg p-0.5 gap-0.5">
+                    <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
                         {([
                             { value: 'PENDENTE', label: 'Pendentes', icon: Clock },
                             { value: 'APROVADO', label: 'Aprovados', icon: Check },
@@ -335,7 +335,7 @@ export default function BotCadastroResponsavel() {
                             <button
                                 key={value}
                                 onClick={() => setFiltroStatus(value)}
-                                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1 ${
+                                className={`min-h-10 shrink-0 px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
                                     filtroStatus === value
                                         ? 'bg-white text-slate-800 shadow-sm'
                                         : 'text-slate-500 hover:text-slate-700'
@@ -351,7 +351,7 @@ export default function BotCadastroResponsavel() {
                         variant="outline"
                         size="sm"
                         onClick={fetchCadastros}
-                        className="h-8 px-3"
+                        className="min-h-10 px-3"
                     >
                         <RefreshCw className="w-3.5 h-3.5 mr-1" />
                         Atualizar
@@ -375,7 +375,7 @@ export default function BotCadastroResponsavel() {
             )}
 
             {/* Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {filteredCadastros.map(cadastro => (
                     <CadastroCard
                         key={cadastro.id}
@@ -444,13 +444,13 @@ function CadastroCard({
             : 'border-rose-200';
 
     const statusBadge = isPendente
-        ? <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100 text-[10px] px-2 py-0.5">Pendente</Badge>
+        ? <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 text-xs px-2 py-1">Pendente</Badge>
         : isAprovado
-            ? <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 text-[10px] px-2 py-0.5">Aprovado</Badge>
-            : <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100 text-[10px] px-2 py-0.5">Rejeitado</Badge>;
+            ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-xs px-2 py-1">Aprovado</Badge>
+            : <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 text-xs px-2 py-1">Rejeitado</Badge>;
 
     return (
-        <Card className={`p-4 ${borderColor} shadow-sm bg-white hover:shadow-md transition-all`}>
+        <Card className={`p-4 ${borderColor} bg-white transition-colors`}>
             {/* Header */}
             <div className="flex justify-between items-start mb-3">
                 <div className="flex-1 min-w-0">
@@ -460,7 +460,7 @@ function CadastroCard({
                             {cadastro.nome_responsavel}
                         </h4>
                     </div>
-                    <p className="text-[11px] text-slate-400 ml-6">{dataCriacao}</p>
+                    <p className="text-xs text-slate-600 ml-6">{dataCriacao}</p>
                 </div>
                 {statusBadge}
             </div>
@@ -481,7 +481,7 @@ function CadastroCard({
                     <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-2.5">
                         <BookOpen className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
                         <div className="min-w-0">
-                            <p className="text-[10px] text-slate-500 leading-none mb-0.5">Turma</p>
+                            <p className="text-xs text-slate-600 leading-none mb-1">Turma</p>
                             <p className="text-xs font-medium text-slate-700 truncate">
                                 {cadastro.aluno?.turma?.nome || 'Sem turma'}
                             </p>
@@ -490,7 +490,7 @@ function CadastroCard({
                     <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-2.5">
                         <Phone className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
                         <div className="min-w-0">
-                            <p className="text-[10px] text-slate-500 leading-none mb-0.5">Telefone</p>
+                            <p className="text-xs text-slate-600 leading-none mb-1">Telefone</p>
                             <p className="text-xs font-medium text-slate-700 truncate">
                                 {formatPhone(cadastro.telefone_responsavel)}
                             </p>
@@ -505,7 +505,7 @@ function CadastroCard({
                     <Button
                         size="sm"
                         variant="outline"
-                        className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 h-8 text-xs"
+                        className="text-rose-700 border-rose-200 hover:bg-rose-50 hover:text-rose-800 min-h-10 text-sm"
                         disabled={isProcessing}
                         onClick={() => onRejeitar(cadastro)}
                     >
@@ -513,7 +513,7 @@ function CadastroCard({
                     </Button>
                     <Button
                         size="sm"
-                        className="bg-emerald-500 hover:bg-emerald-600 text-white h-8 text-xs"
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white min-h-10 text-sm"
                         disabled={isProcessing}
                         onClick={() => onAprovar(cadastro)}
                     >
@@ -524,7 +524,7 @@ function CadastroCard({
 
             {/* Approved/Rejected info */}
             {!isPendente && cadastro.revisado_em && (
-                <div className={`text-[10px] pt-2 border-t border-slate-100 ${isAprovado ? 'text-emerald-600' : 'text-rose-500'}`}>
+                <div className={`text-xs pt-2 border-t border-slate-100 ${isAprovado ? 'text-emerald-700' : 'text-rose-700'}`}>
                     {isAprovado ? '✅' : '❌'} {isAprovado ? 'Aprovado' : 'Rejeitado'} em{' '}
                     {format(new Date(cadastro.revisado_em), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                 </div>

@@ -306,9 +306,9 @@ const AnoLetivoPage: React.FC = () => {
     }
 
     return (
-        <div className="container mx-auto py-6 px-4 space-y-6">
+        <div className="app-page">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="app-page-header">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Ano Letivo</h1>
                     <p className="text-gray-500">Gerencie os anos letivos da escola</p>

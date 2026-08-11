@@ -15,16 +15,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   getAlunosByTurma,
   getTurmaById,
-  getPresencasByTurma,
-  type AlunoData
+  getPresencasByTurma
 } from "@/lib/dataProvider";
 
-interface Aluno {
+export type NivelAtencaoFrequencia = "critico" | "atencao" | "regular" | "sem_dados";
+
+export interface AlunoTurmaResumo {
   id: string;
   nome: string;
   matricula: string;
   faltas: number;
   frequencia: number;
+  totalChamadas: number;
+  faltouHoje: boolean;
+  faltaJustificadaHoje: boolean;
+  faltasConsecutivas: number;
+  ultimaFalta: string | null;
+  nivelAtencao: NivelAtencaoFrequencia;
   turma_id: string;
   nome_responsavel?: string;
   telefone_responsavel?: string;
@@ -40,12 +47,13 @@ interface TurmaInfo {
   totalAlunos?: number;
   alunosFaltosos?: number;
   alunosPresentes?: number;
+  alunosEmAtencao?: number;
   percentualPresencaHoje?: number;
 }
 
 export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome", "matricula", "turma_id"]) {
   const { user } = useAuth();
-  const [alunos, setAlunos] = useState<Aluno[]>([]);
+  const [alunos, setAlunos] = useState<AlunoTurmaResumo[]>([]);
   const [turmaInfo, setTurmaInfo] = useState<TurmaInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -71,12 +79,16 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
       const alunosResult = await getAlunosByTurma(turmaId, user?.escola_id);
       const alunosData = alunosResult.data;
 
-      // 3. Get presencas (ALWAYS fetch - provider handles offline/merge)
+      // 3. Carrega somente a janela recente usada nesta tela.
+      // O histórico completo continua disponível nas telas de relatório/perfil.
       let presencasData: any[] = [];
       let presencasHojeData: any[] = [];
 
       try {
-        const presencasResult = await getPresencasByTurma(turmaId);
+        const inicioJanela = new Date();
+        inicioJanela.setDate(inicioJanela.getDate() - 30);
+        const desde = format(inicioJanela, 'yyyy-MM-dd');
+        const presencasResult = await getPresencasByTurma(turmaId, desde);
         presencasData = presencasResult.data;
 
         // Filter today's presencas
@@ -86,36 +98,99 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
         console.warn('Error fetching presencas:', err);
       }
 
-      // 4. Calculate stats per student
-      const statsMap = new Map<string, { total: number; faltas: number }>();
+      // 4. Resume frequência e dias de ausência por aluno.
+      const statsMap = new Map<string, {
+        total: number;
+        faltas: number;
+        faltasJustificadas: number;
+        dias: Map<string, { faltaNaoJustificada: boolean }>;
+      }>();
+
       presencasData.forEach((p: any) => {
-        const current = statsMap.get(p.aluno_id) || { total: 0, faltas: 0 };
+        const current = statsMap.get(p.aluno_id) || {
+          total: 0,
+          faltas: 0,
+          faltasJustificadas: 0,
+          dias: new Map<string, { faltaNaoJustificada: boolean }>(),
+        };
+
         current.total++;
         if (!p.presente && !p.falta_justificada) {
           current.faltas++;
         }
+        if (!p.presente && p.falta_justificada) {
+          current.faltasJustificadas++;
+        }
+
+        const dia = current.dias.get(p.data_chamada) || { faltaNaoJustificada: false };
+        dia.faltaNaoJustificada = dia.faltaNaoJustificada || (!p.presente && !p.falta_justificada);
+        current.dias.set(p.data_chamada, dia);
         statsMap.set(p.aluno_id, current);
       });
 
       // 5. Calculate today's stats
-      const faltososHoje = presencasHojeData.filter(p => !p.presente).length;
-      const presentesHoje = presencasHojeData.filter(p => p.presente).length;
-      const totalRegistrosHoje = presencasHojeData.length;
+      const alunosComFaltaHoje = new Set(
+        presencasHojeData
+          .filter(p => !p.presente && !p.falta_justificada)
+          .map(p => p.aluno_id),
+      );
+      const alunosPresentesHoje = new Set(
+        presencasHojeData
+          .filter(p => p.presente)
+          .map(p => p.aluno_id),
+      );
+      const faltososHoje = alunosComFaltaHoje.size;
+      const presentesHoje = alunosPresentesHoje.size;
+      const totalRegistrosHoje = new Set(presencasHojeData.map(p => p.aluno_id)).size;
       const percentualPresencaHoje = totalRegistrosHoje > 0
         ? Math.round((presentesHoje / totalRegistrosHoje) * 100)
         : undefined;
 
-      // 6. Process students with attendance stats - Include all fields from aluno
+      // 6. Processa indicadores individuais da janela de 30 dias.
       const processedAlunos = alunosData.map((aluno) => {
-        const stats = statsMap.get(aluno.id) || { total: 0, faltas: 0 };
+        const stats = statsMap.get(aluno.id) || {
+          total: 0,
+          faltas: 0,
+          faltasJustificadas: 0,
+          dias: new Map<string, { faltaNaoJustificada: boolean }>(),
+        };
         const frequencia = stats.total > 0
           ? Math.round(((stats.total - stats.faltas) / stats.total) * 100)
           : 100;
+        const diasOrdenados = [...stats.dias.entries()]
+          .sort(([dataA], [dataB]) => dataB.localeCompare(dataA));
+        let faltasConsecutivas = 0;
+
+        for (const [, dia] of diasOrdenados) {
+          if (!dia.faltaNaoJustificada) break;
+          faltasConsecutivas++;
+        }
+
+        const registroHoje = presencasHojeData.filter(p => p.aluno_id === aluno.id);
+        const faltouHoje = registroHoje.some(p => !p.presente && !p.falta_justificada);
+        const faltaJustificadaHoje =
+          !faltouHoje && registroHoje.some(p => !p.presente && p.falta_justificada);
+        const ultimaFalta =
+          diasOrdenados.find(([, dia]) => dia.faltaNaoJustificada)?.[0] || null;
+        const nivelAtencao: NivelAtencaoFrequencia =
+          stats.total === 0
+            ? "sem_dados"
+            : faltouHoje || faltasConsecutivas >= 3 || frequencia < 75
+              ? "critico"
+              : faltasConsecutivas >= 2 || frequencia < 85
+                ? "atencao"
+                : "regular";
 
         return {
-          ...aluno, // Spread all fields from original aluno data
+          ...aluno,
           faltas: stats.faltas,
-          frequencia: Math.max(0, Math.min(100, frequencia))
+          frequencia: Math.max(0, Math.min(100, frequencia)),
+          totalChamadas: stats.total,
+          faltouHoje,
+          faltaJustificadaHoje,
+          faltasConsecutivas,
+          ultimaFalta,
+          nivelAtencao,
         };
       });
 
@@ -127,6 +202,9 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
         totalAlunos: alunosData.length,
         alunosFaltosos: faltososHoje,
         alunosPresentes: presentesHoje,
+        alunosEmAtencao: processedAlunos.filter(
+          aluno => aluno.nivelAtencao === "critico" || aluno.nivelAtencao === "atencao",
+        ).length,
         percentualPresencaHoje
       });
 

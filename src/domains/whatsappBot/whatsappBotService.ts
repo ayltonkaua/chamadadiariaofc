@@ -25,6 +25,7 @@ import type {
     SendProgress,
     AiMessageRequest,
     AiMessageResponse,
+    AutomationQueueStatus,
 } from './types';
 
 // Bot API base URL — configure this to your Render deployment
@@ -227,7 +228,9 @@ export const whatsappBotService = {
             'template_risco' | 'template_consecutiva' | 'template_mensal' | 
             'template_falta_diaria' | 'template_escalacao' | 'grupo_busca_ativa_id' | 
             'ativo' | 'auto_falta_diaria' | 'auto_consecutiva' | 'auto_mensal' | 'horario_falta_diaria' |
-            'grupos_favoritos' | 'tem_aula_hoje' | 'motivo_sem_aula'
+            'grupos_favoritos' | 'tem_aula_hoje' | 'motivo_sem_aula' |
+            'auto_falta_imediata' | 'falta_imediata_tolerancia_min' |
+            'horario_silencioso_inicio' | 'horario_silencioso_fim' | 'limite_mensagens_aluno_dia'
         >>
     ): Promise<WhatsAppBotConfig> {
         const existing = await whatsappBotService.getConfig(escolaId);
@@ -360,6 +363,19 @@ export const whatsappBotService = {
     async getAbsenceProgress(escolaId: string): Promise<SendProgress | null> {
         const response = await botFetch<SendProgress>('/absence-progress', escolaId);
         return response.data || null;
+    },
+
+    async getAutomationQueueStatus(escolaId: string): Promise<AutomationQueueStatus> {
+        const response = await botFetch<AutomationQueueStatus>('/automation/queue/status', escolaId);
+        return response.data!;
+    },
+
+    async pauseAutomationQueue(escolaId: string): Promise<void> {
+        await botFetch('/automation/queue/pause', escolaId, { method: 'POST' });
+    },
+
+    async resumeAutomationQueue(escolaId: string): Promise<void> {
+        await botFetch('/automation/queue/resume', escolaId, { method: 'POST' });
     },
 
     // =====================
@@ -522,7 +538,7 @@ RESPONDA EXATAMENTE neste formato, sem texto extra antes ou depois:
         let alunos: any[] = [];
         if (students && students.length > 0) {
             const turmaIds = [...new Set(students.map((s: any) => s.turma_id).filter(Boolean))];
-            let turmaMap: Record<string, string> = {};
+            const turmaMap: Record<string, string> = {};
             if (turmaIds.length > 0) {
                 const { data: turmas } = await db
                     .from('turmas')

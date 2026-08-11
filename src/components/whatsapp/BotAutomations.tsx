@@ -5,9 +5,9 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Zap, AlertTriangle, CalendarDays, Save, Sparkles, Users, Search, Send, RefreshCw, Shield } from 'lucide-react';
+import { Loader2, Zap, AlertTriangle, CalendarDays, Save, Sparkles, Users, Search, Send, RefreshCw, Shield, Activity, PauseCircle, PlayCircle, Clock3, CheckCircle2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import type { WhatsAppBotConfig, WhatsAppGroup } from '@/domains/whatsappBot';
+import type { AutomationQueueStatus, WhatsAppBotConfig, WhatsAppGroup } from '@/domains/whatsappBot';
 import { whatsappBotService } from '@/domains/whatsappBot';
 import AiMessageGenerator from './AiMessageGenerator';
 import { toast } from 'sonner';
@@ -23,6 +23,8 @@ interface BotAutomationsProps {
 export default function BotAutomations({ config, savingConfig, onSaveConfig, isConnected, escolaId }: BotAutomationsProps) {
   // Local state based on config
   const [autoFaltaDiaria, setAutoFaltaDiaria] = useState(config?.auto_falta_diaria ?? false);
+  const [autoFaltaImediata, setAutoFaltaImediata] = useState(config?.auto_falta_imediata ?? false);
+  const [toleranciaFalta, setToleranciaFalta] = useState(config?.falta_imediata_tolerancia_min ?? 10);
   const [horarioFaltaDiaria, setHorarioFaltaDiaria] = useState(config?.horario_falta_diaria ?? '18:00:00');
   const [templateFaltaDiaria, setTemplateFaltaDiaria] = useState(config?.template_falta_diaria ?? '');
 
@@ -38,6 +40,8 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
   const [whatsappGroups, setWhatsappGroups] = useState<WhatsAppGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [sendingBuscaAtiva, setSendingBuscaAtiva] = useState(false);
+  const [queueStatus, setQueueStatus] = useState<AutomationQueueStatus | null>(null);
+  const [queueAction, setQueueAction] = useState(false);
 
   // Calendário / Aulas state
   const [temAulaHoje, setTemAulaHoje] = useState(config?.tem_aula_hoje ?? true);
@@ -47,6 +51,8 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
   useEffect(() => {
     if (config) {
       setAutoFaltaDiaria(config.auto_falta_diaria ?? false);
+      setAutoFaltaImediata(config.auto_falta_imediata ?? false);
+      setToleranciaFalta(config.falta_imediata_tolerancia_min ?? 10);
       setHorarioFaltaDiaria(config.horario_falta_diaria ?? '18:00:00');
       setTemplateFaltaDiaria(config.template_falta_diaria ?? '');
       setAutoConsecutiva(config.auto_consecutiva ?? false);
@@ -78,12 +84,29 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
     if (isConnected) loadGroups();
   }, [isConnected, loadGroups]);
 
+  const loadQueueStatus = useCallback(async () => {
+    if (!escolaId) return;
+    try {
+      setQueueStatus(await whatsappBotService.getAutomationQueueStatus(escolaId));
+    } catch {
+      setQueueStatus(null);
+    }
+  }, [escolaId]);
+
+  useEffect(() => {
+    loadQueueStatus();
+    const timer = window.setInterval(loadQueueStatus, 15000);
+    return () => window.clearInterval(timer);
+  }, [loadQueueStatus]);
+
   const selectedGroupName = whatsappGroups.find(g => g.id === grupoBuscaAtivaId)?.name 
     || config?.grupos_favoritos?.find(g => g.id === grupoBuscaAtivaId)?.name
     || '';
 
   const hasChanges = 
     autoFaltaDiaria !== (config?.auto_falta_diaria ?? false) ||
+    autoFaltaImediata !== (config?.auto_falta_imediata ?? false) ||
+    toleranciaFalta !== (config?.falta_imediata_tolerancia_min ?? 10) ||
     horarioFaltaDiaria !== (config?.horario_falta_diaria ?? '18:00:00') ||
     templateFaltaDiaria !== (config?.template_falta_diaria ?? '') ||
     autoConsecutiva !== (config?.auto_consecutiva ?? false) ||
@@ -98,6 +121,8 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
   const handleSave = async () => {
     await onSaveConfig({
       auto_falta_diaria: autoFaltaDiaria,
+      auto_falta_imediata: autoFaltaImediata,
+      falta_imediata_tolerancia_min: toleranciaFalta,
       horario_falta_diaria: horarioFaltaDiaria,
       template_falta_diaria: templateFaltaDiaria,
       auto_consecutiva: autoConsecutiva,
@@ -109,6 +134,25 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
       tem_aula_hoje: temAulaHoje,
       motivo_sem_aula: motivoSemAula,
     } as any);
+  };
+
+  const toggleQueuePause = async () => {
+    if (!queueStatus?.queue) return;
+    setQueueAction(true);
+    try {
+      if (queueStatus.queue.paused) {
+        await whatsappBotService.resumeAutomationQueue(escolaId);
+        toast.success('Fila de automações retomada.');
+      } else {
+        await whatsappBotService.pauseAutomationQueue(escolaId);
+        toast.success('Fila de automações pausada.');
+      }
+      await loadQueueStatus();
+    } catch (error: any) {
+      toast.error(error.message || 'Não foi possível alterar a fila.');
+    } finally {
+      setQueueAction(false);
+    }
   };
 
   // Manual dispatch: send alerts to group NOW
@@ -134,17 +178,76 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center bg-slate-50 p-4 rounded-xl border">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-bold text-slate-800">Regras de Automação</h2>
-          <p className="text-sm text-slate-500">O bot vai trabalhar de forma autônoma nestes horários no backend.</p>
+          <p className="text-sm text-slate-600">O bot trabalhará de forma autônoma nestes horários.</p>
         </div>
-        <Button onClick={handleSave} disabled={!hasChanges || savingConfig} className="bg-slate-800 hover:bg-slate-900">
+        <Button onClick={handleSave} disabled={!hasChanges || savingConfig} className="w-full sm:w-auto">
           {savingConfig ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
           Salvar Modificações
         </Button>
       </div>
+
+      <Card className="overflow-hidden border-slate-200 bg-slate-950 text-white">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-violet-500/20 p-2.5 text-violet-300">
+                <Activity className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold">Motor de automações</h3>
+                  <Badge className={queueStatus?.enabled && queueStatus.eventsWorkerRunning
+                    ? 'border-emerald-400/20 bg-emerald-400/15 text-emerald-200'
+                    : 'border-amber-400/20 bg-amber-400/15 text-amber-200'}>
+                    {queueStatus?.enabled && queueStatus.eventsWorkerRunning ? 'Fila operacional' : 'Modo legado'}
+                  </Badge>
+                  {queueStatus?.queue?.paused && (
+                    <Badge className="border-amber-400/20 bg-amber-400/15 text-amber-200">Pausada</Badge>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-slate-300">
+                  Processamento persistente por escola, com retomada automática e intervalo seguro entre envios.
+                </p>
+              </div>
+            </div>
+
+            {queueStatus?.queue && (
+              <Button
+                variant="outline"
+                onClick={toggleQueuePause}
+                disabled={queueAction}
+                className="border-slate-600 bg-transparent text-white hover:bg-slate-800 hover:text-white"
+              >
+                {queueAction ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : queueStatus.queue.paused ? (
+                  <PlayCircle className="mr-2 h-4 w-4" />
+                ) : (
+                  <PauseCircle className="mr-2 h-4 w-4" />
+                )}
+                {queueStatus.queue.paused ? 'Retomar fila' : 'Pausar fila'}
+              </Button>
+            )}
+          </div>
+
+          {queueStatus?.queue && (
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <QueueMetric
+                icon={Clock3}
+                label="Aguardando"
+                value={(queueStatus.queue.counts.waiting || 0) + (queueStatus.queue.counts.delayed || 0)}
+              />
+              <QueueMetric icon={Activity} label="Processando" value={queueStatus.queue.counts.active || 0} />
+              <QueueMetric icon={CheckCircle2} label="Enviadas hoje" value={queueStatus.deliveries.sent || 0} />
+              <QueueMetric icon={AlertTriangle} label="Falhas hoje" value={(queueStatus.deliveries.failed || 0) + (queueStatus.deliveries.dead_letter || 0)} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Card 0: Status de Aula */}
       <Card className={`border-l-4 transition-all ${temAulaHoje ? 'border-l-blue-500 bg-white' : 'border-l-orange-500 bg-orange-50/50'}`}>
@@ -184,7 +287,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Card 1: Falta Diária */}
-        <Card className={`border-l-4 transition-all ${autoFaltaDiaria ? 'border-l-violet-500 ring-1 ring-violet-100 shadow-md bg-white' : 'border-l-slate-200 bg-slate-50/50'}`}>
+        <Card className={`border-l-4 transition-colors ${autoFaltaDiaria ? 'border-l-violet-500 bg-white' : 'border-l-slate-300 bg-slate-50/50'}`}>
           <CardHeader className="pb-3">
             <div className="flex justify-between items-center mb-1">
               <Badge variant={autoFaltaDiaria ? 'default' : 'secondary'} className={autoFaltaDiaria ? 'bg-violet-100 text-violet-700 hover:bg-violet-200' : ''}>
@@ -201,12 +304,12 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className={`transition-all ${!autoFaltaDiaria ? 'opacity-50 pointer-events-none' : ''}`}>
+            <div className="transition-colors">
               <div className="flex flex-col sm:flex-row gap-4 mb-4">
                 <div className="flex-1">
                   <label className="text-xs font-semibold text-slate-600 block mb-1">Horário Execução</label>
-                  <Select value={horarioFaltaDiaria} onValueChange={setHorarioFaltaDiaria}>
-                    <SelectTrigger className="h-9">
+                  <Select value={horarioFaltaDiaria} onValueChange={setHorarioFaltaDiaria} disabled={!autoFaltaDiaria}>
+                    <SelectTrigger className="h-10">
                       <SelectValue placeholder="Escolha a hora" />
                     </SelectTrigger>
                     <SelectContent>
@@ -215,6 +318,36 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
                       <SelectItem value="22:30:00">22:30 (Trás Pós-Aula Noite)</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="flex-1 rounded-lg border border-violet-100 bg-violet-50/60 p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">Após salvar a chamada</p>
+                      <p className="text-xs text-slate-600">Enfileira a ausência sem esperar o cron do turno.</p>
+                    </div>
+                    <Switch checked={autoFaltaImediata} onCheckedChange={setAutoFaltaImediata} />
+                  </div>
+                  {autoFaltaImediata && (
+                    <div className="mt-3">
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">
+                        Tolerância para correções
+                      </label>
+                      <Select
+                        value={String(toleranciaFalta)}
+                        onValueChange={(value) => setToleranciaFalta(Number(value))}
+                      >
+                        <SelectTrigger className="bg-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="5">5 minutos</SelectItem>
+                          <SelectItem value="10">10 minutos</SelectItem>
+                          <SelectItem value="15">15 minutos</SelectItem>
+                          <SelectItem value="30">30 minutos</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -229,11 +362,13 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
                     onChange={(e) => setTemplateFaltaDiaria(e.target.value)}
                     className="min-h-[100px] text-sm pr-10 resize-none bg-white"
                     placeholder="Olá! Sentimos a falta do {nome} hoje ({data}). Esperamos que esteja tudo bem."
+                    disabled={!autoFaltaDiaria}
                   />
                   <div className="absolute right-2 top-2">
-                     <AssistenteIABtn 
+                     <AssistenteIABtn
                         currentText={templateFaltaDiaria} 
                         onApply={(text) => setTemplateFaltaDiaria(text)} 
+                        disabled={!autoFaltaDiaria}
                      />
                   </div>
                 </div>
@@ -243,7 +378,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
         </Card>
 
         {/* Card 2: Faltas Consecutivas */}
-        <Card className={`border-l-4 transition-all ${autoConsecutiva ? 'border-l-red-500 ring-1 ring-red-100 shadow-md bg-white' : 'border-l-slate-200 bg-slate-50/50'}`}>
+        <Card className={`border-l-4 transition-colors ${autoConsecutiva ? 'border-l-red-500 bg-white' : 'border-l-slate-300 bg-slate-50/50'}`}>
           <CardHeader className="pb-3">
              <div className="flex justify-between items-center mb-1">
               <Badge variant={autoConsecutiva ? 'destructive' : 'secondary'} className={autoConsecutiva ? 'bg-red-100 text-red-700 hover:bg-red-200' : ''}>
@@ -260,7 +395,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className={`transition-all ${!autoConsecutiva ? 'opacity-50 pointer-events-none' : ''}`}>
+            <div className="transition-colors">
               <div className="bg-red-50 border-red-100 border rounded-md p-3 mb-4 flex gap-2">
                   <CalendarDays className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
                  <p className="text-xs text-red-700">O sistema avaliará diariamente as constâncias e mandará esta mensagem se o teto de 3 for atingido, apenas 1 vez por período de crise.</p>
@@ -277,11 +412,13 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
                     onChange={(e) => setTemplateConsecutiva(e.target.value)}
                     className="min-h-[100px] text-sm pr-10 resize-none bg-white"
                     placeholder="Olá {responsavel}, o aluno {nome} chegou a {faltas} faltas consecutivas. Isto é um evento de risco."
+                    disabled={!autoConsecutiva}
                   />
                   <div className="absolute right-2 top-2">
-                     <AssistenteIABtn 
+                     <AssistenteIABtn
                         currentText={templateConsecutiva} 
                         onApply={(text) => setTemplateConsecutiva(text)} 
+                        disabled={!autoConsecutiva}
                      />
                   </div>
                 </div>
@@ -295,7 +432,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
       {/* =============================================== */}
       {/* Card 3: BUSCA ATIVA — Full width */}
       {/* =============================================== */}
-      <Card className="border-l-4 border-l-emerald-500 ring-1 ring-emerald-100 shadow-md bg-white">
+      <Card className="border-l-4 border-l-emerald-500 bg-white">
         <CardHeader className="pb-3">
           <div className="flex justify-between items-center mb-1">
             <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
@@ -307,7 +444,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
                 size="sm" 
                 onClick={loadGroups} 
                 disabled={loadingGroups || !isConnected}
-                className="h-8 text-xs"
+                className="min-h-10 text-sm"
               >
                 <RefreshCw className={`h-3 w-3 mr-1 ${loadingGroups ? 'animate-spin' : ''}`} />
                 Atualizar Grupos
@@ -363,7 +500,7 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
                             <span className="flex items-center gap-2">
                               <Users className="h-3 w-3 text-slate-400" />
                               {g.name}
-                              <span className="text-[10px] text-slate-400 ml-1">({g.participants} membros)</span>
+                              <span className="ml-1 text-xs text-slate-600">({g.participants} membros)</span>
                             </span>
                           </SelectItem>
                         ))
@@ -430,24 +567,59 @@ export default function BotAutomations({ config, savingConfig, onSaveConfig, isC
   );
 }
 
+function QueueMetric({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: number;
+}) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+      <div className="flex items-center gap-1.5 text-xs text-slate-400">
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </div>
+      <p className="mt-1 text-xl font-bold tabular-nums text-white">{value}</p>
+    </div>
+  );
+}
+
 // ---------------------------
 // Helpers para as Caixas de Texto
 // ---------------------------
 function AjudaVariaveis({ vars }: { vars: string[] }) {
     return (
-        <span className="text-[10px] text-slate-400">
+        <span className="text-xs font-normal text-slate-600">
             Pode usar: {vars.map(v => `{${v}}`).join(', ')}
         </span>
     )
 }
 
-function AssistenteIABtn({ currentText, onApply }: { currentText: string, onApply: (t: string) => void }) {
+function AssistenteIABtn({
+    currentText,
+    onApply,
+    disabled = false,
+}: {
+    currentText: string,
+    onApply: (t: string) => void,
+    disabled?: boolean,
+}) {
     return (
         <AiMessageGenerator 
             isModal={true}
             triggerButton={
-                <Button size="icon" variant="ghost" className="h-6 w-6 text-violet-500 hover:bg-violet-100 rounded-full" title="Melhorar texto com IA">
-                    <Sparkles className="h-3.5 w-3.5" />
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="rounded-full text-violet-600 hover:bg-violet-100"
+                    title="Melhorar texto com IA"
+                    aria-label="Melhorar texto com inteligência artificial"
+                    disabled={disabled}
+                >
+                    <Sparkles className="h-4 w-4" />
                 </Button>
             }
             onSelectMessage={onApply}

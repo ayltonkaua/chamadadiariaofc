@@ -82,26 +82,26 @@ export default function DisciplinasPage() {
     };
 
     if (!escolaId && loading) {
-        return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+        return <div className="flex min-h-56 items-center justify-center rounded-2xl border border-slate-200 bg-white"><Loader2 className="animate-spin text-primary" /></div>;
     }
 
     return (
-        <div className="p-6 space-y-6 animate-in fade-in">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="app-page">
+            <div className="app-page-header">
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900">Disciplinas</h1>
                     <p className="text-gray-500">Grade curricular para Boletins e Horários.</p>
                 </div>
                 <Button
                     onClick={() => { setEditingItem(null); setIsDialogOpen(true); }}
-                    className="gap-2 text-white shadow-md hover:opacity-90"
+                    className="h-11 w-full gap-2 text-white shadow-sm hover:opacity-90 sm:w-auto"
                     style={{ backgroundColor: config.cor_primaria || "#6D28D9" }}
                 >
                     <Plus className="h-4 w-4" /> Nova Disciplina
                 </Button>
             </div>
 
-            <Card className="border-t-4" style={{ borderTopColor: config.cor_primaria || "#6D28D9" }}>
+            <Card className="border-slate-200 shadow-sm" style={{ borderTopColor: config.cor_primaria || "#6D28D9" }}>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
                         <BookOpen className="h-5 w-5 text-gray-500" />

@@ -12,10 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageLoading } from "@/components/ui/page-shell";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { DateRange } from "react-day-picker";
 import {
   atestadosService,
@@ -161,23 +163,27 @@ const AtestadosPage: React.FC = () => {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'aprovado': return <Badge className="bg-green-600 hover:bg-green-700">Aprovado</Badge>;
-      case 'rejeitado': return <Badge variant="destructive">Rejeitado</Badge>;
-      default: return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">Pendente</Badge>;
+      case 'aprovado': return <StatusBadge tone="success">Aprovado</StatusBadge>;
+      case 'rejeitado': return <StatusBadge tone="danger">Rejeitado</StatusBadge>;
+      default: return <StatusBadge tone="warning">Pendente</StatusBadge>;
     }
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-800">Gerenciar Atestados</h1>
-        <Button onClick={openNewForm} className="w-full sm:w-auto">
+    <div className="app-page">
+      <div className="app-page-header">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Acadêmico</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Gerenciar atestados</h1>
+          <p className="mt-1 text-sm text-slate-600">Analise justificativas, períodos de afastamento e pendências.</p>
+        </div>
+        <Button onClick={openNewForm} className="h-11 w-full sm:w-auto">
           <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Atestado
         </Button>
       </div>
 
       {/* Filtros */}
-      <Card>
+      <Card className="border-slate-200 shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">Filtros e Busca</CardTitle>
         </CardHeader>
@@ -208,12 +214,13 @@ const AtestadosPage: React.FC = () => {
         </TabsList>
 
         {loading ? (
-          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+          <PageLoading label="Carregando atestados..." />
         ) : atestados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-gray-500 border-2 border-dashed rounded-lg bg-gray-50">
-            <Inbox className="h-12 w-12 mb-2 opacity-50" />
-            <p>Nenhum atestado encontrado nesta categoria.</p>
-          </div>
+          <EmptyState
+            icon={Inbox}
+            title="Nenhum atestado encontrado"
+            description="Não há registros nesta categoria ou no período selecionado."
+          />
         ) : (
           <>
             {/* --- VISÃO MOBILE (CARDS) --- */}

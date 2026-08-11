@@ -1,119 +1,122 @@
-import { useEffect, useState, useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Pie, Cell, Legend, AreaChart, Area, ReferenceLine } from 'recharts';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ControlledPagination } from '@/components/ui/controlled-pagination';
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  CheckCircle2, XCircle, AlertTriangle, FileText, BookCopy,
-  MessageSquareQuote, TrendingUp, Users, Filter, Check,
-  ChevronsUpDown, Calendar, Loader2, RefreshCw, UserX, School
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronsUpDown,
+  Clock3,
+  FileText,
+  Filter,
+  Loader2,
+  MessageSquareQuote,
+  RefreshCw,
+  School,
+  ShieldAlert,
+  TrendingUp,
 } from 'lucide-react';
-import { Skeleton } from '@/components/ui/skeleton';
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { DesempenhoAcademicoChart } from "@/components/dashboard/DesempenhoAcademicoChart";
-import { FrequenciaPorDisciplinaChart } from "@/components/dashboard/FrequenciaPorDisciplinaChart";
-import { ExportButton } from "@/components/dashboard/ExportButton";
-import { GerenciarAvisosModal } from "@/components/portal/GerenciarAvisosModal";
-import { GerenciarEstagiosModal } from "@/components/portal/GerenciarEstagiosModal";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useDashboardGestor } from '@/hooks';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  gestorService,
-  type KpiData,
-  type KpiAdminData,
-  type TurmaComparisonData,
-  type AlunoRiscoData,
-  type AlunoFaltasConsecutivasData,
-  type UltimaObservacaoData,
-  type TurmaMetadata,
-  type PresencaRecente,
-  type UltimaPresenca
-} from '@/domains';
-import { useEscolaConfig } from "@/contexts/EscolaConfigContext";
-import { useAuth } from "@/contexts/AuthContext";
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DesempenhoAcademicoChart } from '@/components/dashboard/DesempenhoAcademicoChart';
+import { ExportButton } from '@/components/dashboard/ExportButton';
+import { FrequenciaPorDisciplinaChart } from '@/components/dashboard/FrequenciaPorDisciplinaChart';
+import { GerenciarAvisosModal } from '@/components/portal/GerenciarAvisosModal';
+import { GerenciarEstagiosModal } from '@/components/portal/GerenciarEstagiosModal';
+import { useAuth } from '@/contexts/AuthContext';
+import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
+import { useDashboardGestor } from '@/hooks';
+import { cn } from '@/lib/utils';
 
-const ITEMS_PER_PAGE = 5;
+type Tone = 'indigo' | 'emerald' | 'amber' | 'rose';
 
-// --- Subcomponentes ---
-const SummaryCard = ({ title, value, icon: Icon, colorClass, loading }: { title: string; value: string | number; icon: React.ElementType; colorClass: string; loading: boolean; }) => {
-  if (loading) return <Skeleton className="h-28 w-full rounded-xl" />;
+const SummaryCard = ({
+  title,
+  value,
+  icon: Icon,
+  description,
+  status,
+  tone = 'indigo',
+  loading,
+}: {
+  title: string;
+  value: string | number;
+  icon: React.ElementType;
+  description: string;
+  status?: string;
+  tone?: Tone;
+  loading: boolean;
+}) => {
+  if (loading) return <Skeleton className="h-32 w-full rounded-xl" />;
+
+  const tones: Record<Tone, string> = {
+    indigo: 'bg-indigo-50 text-indigo-700',
+    emerald: 'bg-emerald-50 text-emerald-700',
+    amber: 'bg-amber-50 text-amber-700',
+    rose: 'bg-rose-50 text-rose-700',
+  };
+
   return (
-    <Card className={`text-white relative overflow-hidden ${colorClass} shadow-md border-0`}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium opacity-90">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="text-3xl font-bold">
-          {typeof value === 'number' ? value : value}
+    <Card className="border-slate-200 bg-white shadow-none">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div>
+          <CardTitle className="text-sm font-semibold text-slate-700">{title}</CardTitle>
+          {status && <p className="mt-1 text-xs font-medium text-slate-500">{status}</p>}
         </div>
-        <Icon className="absolute -right-4 -bottom-4 h-24 w-24 text-white/10" />
+        <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', tones[tone])}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </div>
+      </CardHeader>
+      <CardContent className="pt-0">
+        <div className="text-3xl font-bold tabular-nums tracking-tight text-slate-950">{value}</div>
+        <p className="mt-2 text-xs leading-relaxed text-slate-600">{description}</p>
       </CardContent>
     </Card>
   );
 };
 
-function AlunoListItem({ aluno, tipo }: { aluno: AlunoRiscoData | AlunoFaltasConsecutivasData; tipo: 'risco' | 'consecutivo' }) {
-  const [ultimasPresencas, setUltimasPresencas] = useState<UltimaPresenca[]>([]);
+const EmptyChart = ({ message }: { message: string }) => (
+  <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center text-sm text-slate-500">
+    {message}
+  </div>
+);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchPresencas() {
-      try {
-        const data = await gestorService.getUltimasPresencasAluno(aluno.aluno_id);
-        if (!isMounted) return;
-        setUltimasPresencas(data);
-      } catch (err) {
-        console.debug('Falha ao carregar últimas presenças', err);
-      }
-    }
-    if (aluno.aluno_id) fetchPresencas();
-    return () => { isMounted = false; };
-  }, [aluno.aluno_id]);
-
-  const getBadgeInfo = () => {
-    switch (tipo) {
-      case 'risco':
-        return { text: `${(aluno as AlunoRiscoData).total_faltas} Faltas`, className: 'bg-red-100 text-red-700 hover:bg-red-200 border-red-200' };
-      case 'consecutivo':
-        return { text: `${(aluno as AlunoFaltasConsecutivasData).contagem_faltas_consecutivas} Seguidas`, className: 'bg-orange-100 text-orange-700 hover:bg-orange-200 border-orange-200' };
-      default:
-        return { text: '', className: '' };
-    }
-  };
-  const badgeInfo = getBadgeInfo();
-
-  return (
-    <li className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 border-b last:border-b-0 hover:bg-slate-50 transition-colors">
-      <div className="mb-2 sm:mb-0">
-        <span className="font-semibold text-gray-800 block">{aluno.aluno_nome}</span>
-        <p className="text-sm text-gray-500 flex items-center gap-1">{aluno.turma_nome}</p>
-      </div>
-      <div className="flex w-full sm:w-auto justify-between items-center gap-4">
-        <div className="flex gap-1">
-          {ultimasPresencas.map((p, index) => (
-            p.presente
-              ? <CheckCircle2 key={index} className="h-4 w-4 text-emerald-500" />
-              : <XCircle key={index} className="h-4 w-4 text-rose-500" />
-          ))}
-        </div>
-        <Badge variant="outline" className={badgeInfo.className}>{badgeInfo.text}</Badge>
-      </div>
-    </li>
-  );
-}
-
-// --- PÁGINA PRINCIPAL ---
 export default function DashboardGestorPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { config } = useEscolaConfig();
-  const corPrimaria = config?.cor_primaria || "#3B82F6";
-  const corSecundaria = config?.cor_secundaria || "#F59E0B";
+  const corPrimaria = config?.cor_primaria || '#4F46E5';
 
   const {
     kpis,
@@ -123,13 +126,8 @@ export default function DashboardGestorPage() {
     filteredAlunosRisco,
     filteredAlunosConsecutivos,
     chartAusenciasSemana,
-    paginatedRisco,
-    paginatedConsecutivos,
-    riscoCurrentPage,
-    setRiscoCurrentPage,
-    consecutivasCurrentPage,
-    setConsecutivasCurrentPage,
     frequenciaDisciplina,
+    buscaAtivaResumo,
     turmasDisponiveis,
     filtroTurno,
     setFiltroTurno,
@@ -139,282 +137,708 @@ export default function DashboardGestorPage() {
     setFiltroAnoLetivoId,
     anosLetivosDisponiveis,
     activeTurmaIds,
+    hasActiveClassFilter,
     loading,
     statusMsg,
-    refresh
+    error,
+    lastUpdated,
+    refresh,
   } = useDashboardGestor();
 
   const toggleTurma = (turmaId: string) => {
-    const newSelection = turmasSelecionadas.includes(turmaId)
-      ? turmasSelecionadas.filter(id => id !== turmaId)
-      : [...turmasSelecionadas, turmaId];
-    setTurmasSelecionadas(newSelection);
+    setTurmasSelecionadas(
+      turmasSelecionadas.includes(turmaId)
+        ? turmasSelecionadas.filter(id => id !== turmaId)
+        : [...turmasSelecionadas, turmaId],
+    );
   };
 
-  const formatPercent = (num?: number | null) => {
-    if (typeof num !== 'number') return '0%';
-    return `${num.toFixed(1)}%`;
-  };
+  const formatPercent = (value?: number | null) =>
+    typeof value === 'number' ? `${value.toFixed(1)}%` : '—';
 
-  const formatNumber = (num?: number | null) => {
-    if (typeof num !== 'number') return '0';
-    return num.toString();
-  };
+  const formatNumber = (value?: number | null) =>
+    typeof value === 'number' ? new Intl.NumberFormat('pt-BR').format(value) : '—';
+
+  const totalPendencias =
+    (kpisAdmin?.atestados_pendentes || 0) + (kpisAdmin?.justificativas_a_rever || 0);
+
+  const percentualRisco = kpis?.total_alunos
+    ? (filteredAlunosRisco.length / kpis.total_alunos) * 100
+    : null;
+
+  const alunosSemContato = filteredAlunosRisco.filter(
+    aluno => !buscaAtivaResumo.get(aluno.aluno_id)?.contatado,
+  ).length;
+
+  const priorityData = useMemo(() => {
+    const rows = new Map<
+      string,
+      {
+        alunoId: string;
+        nome: string;
+        turma: string;
+        faltas?: number;
+        consecutivas?: number;
+        prioridade: 'Crítica' | 'Alta';
+      }
+    >();
+
+    filteredAlunosRisco.forEach(aluno => {
+      rows.set(aluno.aluno_id, {
+        alunoId: aluno.aluno_id,
+        nome: aluno.aluno_nome,
+        turma: aluno.turma_nome,
+        faltas: aluno.total_faltas,
+        prioridade: 'Crítica',
+      });
+    });
+
+    filteredAlunosConsecutivos.forEach(aluno => {
+      const existing = rows.get(aluno.aluno_id);
+      rows.set(aluno.aluno_id, {
+        alunoId: aluno.aluno_id,
+        nome: aluno.aluno_nome,
+        turma: aluno.turma_nome,
+        faltas: existing?.faltas,
+        consecutivas: aluno.contagem_faltas_consecutivas,
+        prioridade: existing ? 'Crítica' : 'Alta',
+      });
+    });
+
+    return [...rows.values()].sort((a, b) => {
+      if (a.prioridade !== b.prioridade) return a.prioridade === 'Crítica' ? -1 : 1;
+      return (b.faltas || b.consecutivas || 0) - (a.faltas || a.consecutivas || 0);
+    });
+  }, [filteredAlunosConsecutivos, filteredAlunosRisco]);
+
+  const priorityRows = priorityData.slice(0, 10);
+
+  const turmaRanking = useMemo(
+    () => [...filteredTurmaData].sort((a, b) => a.taxa_presenca - b.taxa_presenca),
+    [filteredTurmaData],
+  );
+
+  const health = useMemo(() => {
+    const presenca = kpis?.taxa_presenca_geral;
+    const semChamada = kpisAdmin?.turmas_sem_chamada || 0;
+
+    if (!kpis || !kpisAdmin) {
+      return {
+        label: 'Dados insuficientes',
+        description: 'Atualize o painel antes de avaliar a saúde da operação.',
+        className: 'border-slate-200 bg-slate-100 text-slate-950',
+        iconClass: 'bg-white text-slate-600',
+        Icon: Activity,
+      };
+    }
+
+    const critical =
+      semChamada >= 3 ||
+      filteredAlunosRisco.length >= 10 ||
+      (typeof presenca === 'number' && presenca < 75);
+    const attention =
+      semChamada > 0 ||
+      totalPendencias > 0 ||
+      filteredAlunosRisco.length > 0 ||
+      (typeof presenca === 'number' && presenca < 85);
+
+    if (critical) {
+      return {
+        label: 'Operação crítica',
+        description: 'Existem indicadores que exigem decisão imediata da gestão.',
+        className: 'border-rose-200 bg-rose-50 text-rose-950',
+        iconClass: 'bg-rose-100 text-rose-700',
+        Icon: AlertTriangle,
+      };
+    }
+    if (attention) {
+      return {
+        label: 'Operação em atenção',
+        description: 'Há pendências que devem ser tratadas ainda hoje.',
+        className: 'border-amber-200 bg-amber-50 text-amber-950',
+        iconClass: 'bg-amber-100 text-amber-700',
+        Icon: Clock3,
+      };
+    }
+    return {
+      label: 'Operação saudável',
+      description: 'Nenhuma exceção crítica foi identificada no escopo atual.',
+      className: 'border-emerald-200 bg-emerald-50 text-emerald-950',
+      iconClass: 'bg-emerald-100 text-emerald-700',
+      Icon: CheckCircle2,
+    };
+  }, [
+    filteredAlunosRisco.length,
+    kpis,
+    kpisAdmin,
+    totalPendencias,
+  ]);
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-gray-50/50">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-slate-50">
         <Loader2 className="h-10 w-10 animate-spin" style={{ color: corPrimaria }} />
-        <p className="text-gray-500 font-medium animate-pulse">{statusMsg}</p>
-        <Button variant="link" onClick={() => window.location.reload()} className="text-xs text-gray-400 mt-4">
-          Demorando muito? Recarregar
-        </Button>
+        <p className="font-medium text-slate-500" aria-live="polite">
+          {statusMsg}
+        </p>
       </div>
     );
   }
 
   return (
-    <main className="flex-1 space-y-6 bg-gray-50/50 p-4 md:p-8 min-h-screen animate-in fade-in duration-500">
-
-      {/* HEADER E FILTROS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Dashboard de Gestão</h1>
-          <p className="text-gray-500 text-sm">Visão analítica em tempo real da escola.</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <GerenciarAvisosModal />
-          <GerenciarEstagiosModal />
-          
-          <ExportButton
-            escolaId={user?.escola_id || ''}
-            anoLetivoId={filtroAnoLetivoId}
-            nomeEscola={config?.nome || 'Escola'}
-            anoLetivo={anosLetivosDisponiveis.find(a => a.id === filtroAnoLetivoId)?.nome || ''}
-            kpis={kpis}
-            kpisAdmin={kpisAdmin}
-            turmasData={filteredTurmaData}
-            alunosRisco={filteredAlunosRisco}
-            alunosConsecutivos={filteredAlunosConsecutivos}
-            disabled={loading}
-          />
-          <Button variant="outline" size="sm" onClick={refresh} title="Atualizar dados">
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-
-          <div className="w-32">
-            <Select value={filtroAnoLetivoId} onValueChange={setFiltroAnoLetivoId}>
-              <SelectTrigger className="bg-white"><Calendar className="w-4 h-4 mr-2 text-gray-500" /> <SelectValue placeholder="Ano" /></SelectTrigger>
-              <SelectContent>
-                {anosLetivosDisponiveis.map((ano) => (
-                  <SelectItem key={ano.id} value={ano.id}>{ano.nome} ({ano.ano})</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="w-40">
-            <Select value={filtroTurno} onValueChange={setFiltroTurno}>
-              <SelectTrigger className="bg-white"><Filter className="w-4 h-4 mr-2 text-gray-500" /> <SelectValue placeholder="Turno" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                <SelectItem value="Manhã">Manhã</SelectItem>
-                <SelectItem value="Tarde">Tarde</SelectItem>
-                <SelectItem value="Noite">Noite</SelectItem>
-                <SelectItem value="Integral">Integral</SelectItem>
-              </SelectContent>
-            </Select>
+    <main className="min-h-0 flex-1">
+      <div className="app-page">
+        <header className="app-page-header">
+          <div>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+              Painel do gestor
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-950">Visão executiva</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Saúde pedagógica e prioridades operacionais da escola.
+            </p>
           </div>
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" role="combobox" className="justify-between bg-white w-[200px]">
-                {turmasSelecionadas.length > 0 ? `${turmasSelecionadas.length} turma(s)` : "Todas as turmas"}
-                <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+          <div className="flex flex-wrap items-center gap-2">
+            {lastUpdated && (
+              <span className="mr-1 text-xs text-slate-500">
+                Atualizado às {format(lastUpdated, 'HH:mm')}
+              </span>
+            )}
+            <ExportButton
+              escolaId={user?.escola_id || ''}
+              anoLetivoId={filtroAnoLetivoId}
+              nomeEscola={config?.nome || 'Escola'}
+              anoLetivo={anosLetivosDisponiveis.find(a => a.id === filtroAnoLetivoId)?.nome || ''}
+              kpis={kpis}
+              kpisAdmin={kpisAdmin}
+              turmasData={filteredTurmaData}
+              alunosRisco={filteredAlunosRisco}
+              alunosConsecutivos={filteredAlunosConsecutivos}
+              disabled={loading}
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 bg-white"
+              onClick={refresh}
+              aria-label="Atualizar dados do painel"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
+        </header>
+
+        {error && (
+          <div
+            className="flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 sm:flex-row sm:items-center"
+            role="alert"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <Button variant="outline" size="sm" className="border-rose-200 bg-white" onClick={refresh}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        <section className={cn('rounded-2xl border p-5', health.className)} aria-label="Saúde da operação">
+          <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+            <div className="flex items-start gap-4">
+              <div className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', health.iconClass)}>
+                <health.Icon className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold">{health.label}</h2>
+                <p className="mt-1 text-sm opacity-80">{health.description}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+              <span>
+                <strong className="text-lg tabular-nums">{formatNumber(kpisAdmin?.faltas_hoje)}</strong>{' '}
+                faltas hoje
+              </span>
+              <span>
+                <strong className="text-lg tabular-nums">
+                  {kpis ? formatNumber(alunosSemContato) : '—'}
+                </strong>{' '}
+                alunos sem contato
+              </span>
+              <span>
+                <strong className="text-lg tabular-nums">
+                  {kpisAdmin ? formatNumber(totalPendencias) : '—'}
+                </strong>{' '}
+                pendências
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-current bg-white/70"
+                onClick={() =>
+                  document.getElementById('fila-prioridades')?.scrollIntoView({ behavior: 'smooth' })
+                }
+              >
+                Ver prioridades <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[200px] p-0">
-              <Command>
-                <CommandInput placeholder="Buscar turma..." />
-                <CommandList>
-                  <CommandEmpty>Nenhuma turma.</CommandEmpty>
-                  <CommandGroup>
-                    {turmasDisponiveis.map((turma) => (
-                      <CommandItem
-                        key={turma.id}
-                        value={turma.nome}
-                        onSelect={() => toggleTurma(turma.id)}
-                      >
-                        <Check className={cn("mr-2 h-4 w-4", turmasSelecionadas.includes(turma.id) ? "opacity-100" : "opacity-0")} />
-                        {turma.nome}
-                      </CommandItem>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-none">
+          <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Filter className="h-4 w-4 text-indigo-600" /> Escopo da análise
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+                O ano letivo atualiza todo o painel. Turno e turma segmentam rankings, desempenho e
+                a fila de prioridades; os KPIs institucionais permanecem globais.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <label className="space-y-1 text-xs font-medium text-slate-600">
+                <span>Ano letivo</span>
+                <Select value={filtroAnoLetivoId} onValueChange={setFiltroAnoLetivoId}>
+                  <SelectTrigger className="h-10 w-full bg-white sm:w-44">
+                    <Calendar className="mr-2 h-4 w-4 text-slate-500" />
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {anosLetivosDisponiveis.map(ano => (
+                      <SelectItem key={ano.id} value={ano.id}>
+                        {ano.nome} ({ano.ano})
+                      </SelectItem>
                     ))}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
+                  </SelectContent>
+                </Select>
+              </label>
 
-          {(turmasSelecionadas.length > 0 || filtroTurno !== 'todos') && (
-            <Button variant="ghost" onClick={() => { setTurmasSelecionadas([]); setFiltroTurno('todos'); }} className="text-red-500 hover:bg-red-50">Limpar Filtros</Button>
+              <label className="space-y-1 text-xs font-medium text-slate-600">
+                <span>Turno</span>
+                <Select value={filtroTurno} onValueChange={setFiltroTurno}>
+                  <SelectTrigger className="h-10 w-full bg-white sm:w-40">
+                    <SelectValue placeholder="Turno" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os turnos</SelectItem>
+                    <SelectItem value="Manhã">Manhã</SelectItem>
+                    <SelectItem value="Tarde">Tarde</SelectItem>
+                    <SelectItem value="Noite">Noite</SelectItem>
+                    <SelectItem value="Integral">Integral</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+
+              <div className="space-y-1 text-xs font-medium text-slate-600">
+                <span className="block">Turmas</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className="h-10 w-full justify-between bg-white font-normal sm:w-[210px]"
+                    >
+                      {turmasSelecionadas.length > 0
+                        ? `${turmasSelecionadas.length} selecionada(s)`
+                        : 'Todas as turmas'}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[240px] p-0">
+                    <Command>
+                      <CommandInput placeholder="Buscar turma..." />
+                      <CommandList>
+                        <CommandEmpty>Nenhuma turma encontrada.</CommandEmpty>
+                        <CommandGroup>
+                          {turmasDisponiveis.map(turma => (
+                            <CommandItem
+                              key={turma.id}
+                              value={turma.nome}
+                              onSelect={() => toggleTurma(turma.id)}
+                            >
+                              <Check
+                                className={cn(
+                                  'mr-2 h-4 w-4',
+                                  turmasSelecionadas.includes(turma.id) ? 'opacity-100' : 'opacity-0',
+                                )}
+                              />
+                              {turma.nome}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              {hasActiveClassFilter && (
+                <Button
+                  variant="ghost"
+                  className="h-10 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  onClick={() => {
+                    setTurmasSelecionadas([]);
+                    setFiltroTurno('todos');
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col justify-between gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <Activity className="h-4 w-4" />
+              {hasActiveClassFilter
+                ? `${activeTurmaIds.length} turma(s) no escopo atual`
+                : 'Visão institucional: todas as turmas'}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-medium text-slate-500">Administração:</span>
+              <GerenciarAvisosModal />
+              <GerenciarEstagiosModal />
+            </div>
+          </div>
+
+          {hasActiveClassFilter && activeTurmaIds.length === 0 && (
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Nenhuma turma corresponde aos filtros selecionados. Ajuste o turno ou limpe os filtros.
+            </div>
           )}
-        </div>
-      </div>
+        </section>
 
-      {/* KPI Cards — 6 cards */}
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <SummaryCard title="Presença Geral" value={kpis ? formatPercent(kpis.taxa_presenca_geral) : '0%'} icon={TrendingUp} colorClass="bg-gradient-to-br from-blue-500 to-blue-600" loading={loading} />
-        <SummaryCard title="Total de Alunos" value={kpis ? formatNumber(kpis.total_alunos) : '0'} icon={Users} colorClass="bg-gradient-to-br from-emerald-500 to-emerald-600" loading={loading} />
-        <SummaryCard title="Faltas Hoje" value={kpisAdmin ? formatNumber(kpisAdmin.faltas_hoje) : '0'} icon={UserX} colorClass="bg-gradient-to-br from-rose-500 to-rose-600" loading={loading} />
-        <SummaryCard title="Turmas s/ Chamada" value={kpisAdmin ? formatNumber(kpisAdmin.turmas_sem_chamada) : '0'} icon={School} colorClass="bg-gradient-to-br from-amber-500 to-amber-600" loading={loading} />
-        <SummaryCard title="Atestados Pendentes" value={kpisAdmin ? formatNumber(kpisAdmin.atestados_pendentes) : '0'} icon={FileText} colorClass="bg-gradient-to-br from-purple-500 to-purple-600" loading={loading} />
-        <SummaryCard title="Faltas Justificadas" value={kpisAdmin ? formatNumber(kpisAdmin.justificativas_a_rever) : '0'} icon={BookCopy} colorClass="bg-gradient-to-br from-sky-500 to-sky-600" loading={loading} />
-      </section>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principais">
+          <SummaryCard
+            title="Presença geral"
+            value={formatPercent(kpis?.taxa_presenca_geral)}
+            icon={TrendingUp}
+            status="Meta mínima: 75%"
+            description={`${formatNumber(kpis?.total_alunos)} alunos ativos no ano letivo`}
+            tone={
+              typeof kpis?.taxa_presenca_geral !== 'number'
+                ? 'indigo'
+                : kpis.taxa_presenca_geral < 75
+                  ? 'rose'
+                  : kpis.taxa_presenca_geral < 85
+                    ? 'amber'
+                    : 'emerald'
+            }
+            loading={loading}
+          />
+          <SummaryCard
+            title="Alunos em risco"
+            value={formatNumber(filteredAlunosRisco.length)}
+            icon={ShieldAlert}
+            status={percentualRisco === null ? 'Sem base comparativa' : `${formatPercent(percentualRisco)} dos alunos`}
+            description={`${alunosSemContato} ainda sem registro de contato`}
+            tone={filteredAlunosRisco.length > 0 ? 'rose' : 'emerald'}
+            loading={loading}
+          />
+          <SummaryCard
+            title="Turmas sem chamada"
+            value={formatNumber(kpisAdmin?.turmas_sem_chamada)}
+            icon={School}
+            status="Cobertura operacional de hoje"
+            description={`${formatNumber(kpisAdmin?.faltas_hoje)} faltas registradas hoje`}
+            tone={(kpisAdmin?.turmas_sem_chamada || 0) > 0 ? 'amber' : 'emerald'}
+            loading={loading}
+          />
+          <SummaryCard
+            title="Pendências para revisão"
+            value={kpisAdmin ? formatNumber(totalPendencias) : '—'}
+            icon={FileText}
+            status="Backlog aguardando validação"
+            description={`${formatNumber(kpisAdmin?.atestados_pendentes)} atestados · ${formatNumber(kpisAdmin?.justificativas_a_rever)} justificativas`}
+            tone={totalPendencias > 0 ? 'amber' : 'emerald'}
+            loading={loading}
+          />
+        </section>
 
-      {/* GRÁFICOS */}
-      <section className="grid grid-cols-1 gap-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="col-span-1 shadow-sm hover:shadow-md transition-shadow">
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <Card className="border-slate-200 shadow-none">
             <CardHeader>
-              <CardTitle>Frequência por Turma</CardTitle>
-              <CardDescription>Taxa de presença média na última semana.</CardDescription>
+              <CardTitle className="text-lg">Frequência por turma</CardTitle>
+              <CardDescription>
+                Menores resultados primeiro. A linha pontilhada representa a meta mínima de 75%.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={filteredTurmaData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="turma_nome" tick={{ fontSize: 12 }} interval={0} angle={-45} textAnchor="end" height={60} />
-                    <YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
-                    <Tooltip formatter={(value: number) => [`${value.toFixed(1)}%`, 'Presença']} cursor={{ fill: 'transparent' }} />
-                    <Bar dataKey="taxa_presenca" fill={corPrimaria} radius={[4, 4, 0, 0]} name="Presença" />
-                    <ReferenceLine y={75} stroke="#f59e0b" strokeDasharray="5 5" label={{ value: 'Meta 75%', position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Gráfico de Disciplinas */}
-          {(config?.tipo_chamada === 'disciplina' || !config?.tipo_chamada) && (
-            <FrequenciaPorDisciplinaChart data={frequenciaDisciplina} />
-          )}
-
-          {/* Faltas por Dia da Semana (título corrigido) */}
-          <Card className="col-span-1 shadow-sm hover:shadow-md transition-shadow">
-            <CardHeader>
-              <CardTitle>Faltas por Dia da Semana</CardTitle>
-              <CardDescription>Percentual de faltas agrupado por dia da semana (últimos 15 dias).</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartAusenciasSemana}>
-                    <defs>
-                      <linearGradient id="colorFaltas" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="dia_semana_nome" tick={{ fontSize: 12 }} />
-                    <YAxis tickFormatter={(value) => `${value}%`} />
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <Tooltip formatter={(value: number) => [`${value}%`, 'Faltas']} />
-                    <Area type="monotone" dataKey="percentual_faltas" stroke="#ef4444" fillOpacity={1} fill="url(#colorFaltas)" name="Faltas %" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* Desempenho Acadêmico */}
-      <section className="grid grid-cols-1 gap-6">
-        <div className="w-full">
-          <DesempenhoAcademicoChart turmasIds={activeTurmaIds} />
-        </div>
-      </section>
-
-      {/* LISTAS E TABELAS */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
-        <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader className="bg-red-50/50 pb-4 border-b border-red-100">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-red-700" />
-                  <CardTitle className="text-red-700 text-lg">Alunos em Risco</CardTitle>
+              {turmaRanking.length > 0 ? (
+                <div className="w-full" style={{ height: Math.max(300, turmaRanking.length * 42) }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={turmaRanking}
+                      layout="vertical"
+                      margin={{ top: 4, right: 54, left: 10, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                      <XAxis
+                        type="number"
+                        domain={[0, 100]}
+                        tickFormatter={value => `${value}%`}
+                        tick={{ fontSize: 11, fill: '#64748b' }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="turma_nome"
+                        width={96}
+                        tick={{ fontSize: 12, fill: '#475569' }}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => [`${value.toFixed(1)}%`, 'Presença']}
+                        cursor={{ fill: '#f8fafc' }}
+                      />
+                      <ReferenceLine
+                        x={75}
+                        stroke="#f59e0b"
+                        strokeDasharray="5 5"
+                        label={{ value: 'Meta', fill: '#b45309', fontSize: 11, position: 'insideTopRight' }}
+                      />
+                      <Bar dataKey="taxa_presenca" radius={[0, 5, 5, 0]} barSize={20}>
+                        {turmaRanking.map(turma => (
+                          <Cell
+                            key={turma.turma_id || turma.turma_nome}
+                            fill={
+                              turma.taxa_presenca < 75
+                                ? '#e11d48'
+                                : turma.taxa_presenca < 85
+                                  ? '#f59e0b'
+                                  : corPrimaria
+                            }
+                          />
+                        ))}
+                        <LabelList
+                          dataKey="taxa_presenca"
+                          position="right"
+                          formatter={(value: number) => `${value.toFixed(1)}%`}
+                          className="fill-slate-600 text-[11px]"
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-                <Badge variant="outline" className="bg-white text-red-700 border-red-200">{filteredAlunosRisco.length}</Badge>
+              ) : (
+                <EmptyChart message="Não há dados de frequência para o escopo selecionado." />
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200 shadow-none">
+            <CardHeader>
+              <CardTitle className="text-lg">Faltas por dia da semana</CardTitle>
+              <CardDescription>
+                Percentual institucional nos últimos 15 dias; filtros de turno e turma não se aplicam.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {chartAusenciasSemana.length > 0 ? (
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartAusenciasSemana} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                      <XAxis dataKey="dia_semana_nome" tick={{ fontSize: 12, fill: '#64748b' }} />
+                      <YAxis
+                        tickFormatter={value => `${value}%`}
+                        tick={{ fontSize: 11, fill: '#64748b' }}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => [`${value.toFixed(1)}%`, 'Faltas']}
+                        cursor={{ fill: '#f8fafc' }}
+                      />
+                      <Bar dataKey="percentual_faltas" fill="#e11d48" radius={[5, 5, 0, 0]} barSize={36}>
+                        <LabelList
+                          dataKey="percentual_faltas"
+                          position="top"
+                          formatter={(value: number) => `${value.toFixed(1)}%`}
+                          className="fill-slate-600 text-[11px]"
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <EmptyChart message="Ainda não há dados suficientes para comparar os dias da semana." />
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {(config?.tipo_chamada === 'disciplina' || !config?.tipo_chamada) && (
+          <FrequenciaPorDisciplinaChart data={frequenciaDisciplina} />
+        )}
+
+        <DesempenhoAcademicoChart
+          turmasIds={activeTurmaIds}
+          hasActiveFilter={hasActiveClassFilter}
+        />
+
+        <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+          <Card id="fila-prioridades" className="border-slate-200 shadow-none xl:col-span-2">
+            <CardHeader className="border-b border-slate-100">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <ShieldAlert className="h-5 w-5 text-rose-600" />
+                    Fila de prioridades
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    Alunos ordenados por gravidade e situação do contato de Busca Ativa.
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="w-fit bg-slate-50 text-slate-700">
+                  {priorityData.length} aluno(s)
+                </Badge>
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {filteredAlunosRisco.length > 0 ? (
-                <ul className="divide-y divide-gray-100">
-                  {paginatedRisco.map((aluno) => (<AlunoListItem key={aluno.aluno_id} aluno={aluno} tipo="risco" />))}
-                </ul>
-              ) : <div className="p-4 text-center text-gray-500">Nenhum aluno em risco crítico.</div>}
-
-              <div className="p-2 border-t bg-gray-50/50 rounded-b-xl">
-                <ControlledPagination totalItems={filteredAlunosRisco.length} itemsPerPage={ITEMS_PER_PAGE} currentPage={riscoCurrentPage} onPageChange={setRiscoCurrentPage} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="bg-orange-50/50 pb-4 border-b border-orange-100">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-orange-700" />
-                  <CardTitle className="text-orange-700 text-lg">Faltas Consecutivas</CardTitle>
+              {priorityRows.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50/80">
+                        <TableHead>Prioridade</TableHead>
+                        <TableHead>Aluno</TableHead>
+                        <TableHead>Indicador</TableHead>
+                        <TableHead>Busca Ativa</TableHead>
+                        <TableHead className="text-right">Ação</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {priorityRows.map(aluno => {
+                        const resumo = buscaAtivaResumo.get(aluno.alunoId);
+                        return (
+                          <TableRow key={aluno.alunoId}>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  aluno.prioridade === 'Crítica'
+                                    ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                    : 'border-amber-200 bg-amber-50 text-amber-700'
+                                }
+                              >
+                                {aluno.prioridade}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <p className="font-semibold text-slate-900">{aluno.nome}</p>
+                              <p className="text-xs text-slate-500">{aluno.turma}</p>
+                            </TableCell>
+                            <TableCell className="text-sm text-slate-700">
+                              <div className="space-y-1">
+                                {typeof aluno.faltas === 'number' && <p>{aluno.faltas} faltas no período</p>}
+                                {typeof aluno.consecutivas === 'number' && (
+                                  <p>{aluno.consecutivas} faltas consecutivas</p>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {resumo?.contatado ? (
+                                <div>
+                                  <Badge
+                                    variant="outline"
+                                    className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  >
+                                    Em acompanhamento
+                                  </Badge>
+                                  {resumo.ultimoContato && (
+                                    <p className="mt-1 text-xs text-slate-500">
+                                      Último em {format(parseISO(resumo.ultimoContato), 'dd/MM/yyyy')}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="border-rose-200 bg-rose-50 text-rose-700"
+                                >
+                                  Sem contato
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => navigate('/busca-ativa')}
+                                aria-label={`Abrir Busca Ativa de ${aluno.nome}`}
+                              >
+                                Tratar <ArrowRight className="ml-2 h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
                 </div>
-                <Badge variant="outline" className="bg-white text-orange-700 border-orange-200">{filteredAlunosConsecutivos.length}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {filteredAlunosConsecutivos.length > 0 ? (
-                <ul className="divide-y divide-gray-100">
-                  {paginatedConsecutivos.map((aluno) => (<AlunoListItem key={aluno.aluno_id} aluno={aluno} tipo="consecutivo" />))}
-                </ul>
-              ) : <div className="p-4 text-center text-gray-500">Nenhum alerta de faltas consecutivas.</div>}
-              <div className="p-2 border-t bg-gray-50/50 rounded-b-xl">
-                <ControlledPagination totalItems={filteredAlunosConsecutivos.length} itemsPerPage={ITEMS_PER_PAGE} currentPage={consecutivasCurrentPage} onPageChange={setConsecutivasCurrentPage} />
+              ) : (
+                <div className="flex min-h-52 flex-col items-center justify-center px-6 text-center">
+                  <CheckCircle2 className="mb-3 h-9 w-9 text-emerald-500" />
+                  <p className="font-semibold text-slate-800">Nenhuma prioridade no escopo atual</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Não há alertas críticos de frequência para tratar.
+                  </p>
+                </div>
+              )}
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+                <span className="text-xs text-slate-500">
+                  {priorityData.length > 10
+                    ? `Exibindo as 10 prioridades mais urgentes de ${priorityData.length}.`
+                    : 'Prioridades consolidadas, sem alunos duplicados.'}
+                </span>
+                <Button variant="outline" size="sm" className="bg-white" onClick={() => navigate('/busca-ativa')}>
+                  Abrir Busca Ativa <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
               </div>
             </CardContent>
           </Card>
-        </div>
 
-        <div className="lg:col-span-1 h-full">
-          <Card className="h-full flex flex-col">
-            <CardHeader className="bg-sky-50/50 border-b border-sky-100 pb-4">
-              <CardTitle className="flex items-center gap-2 text-sky-700 text-lg">
-                <MessageSquareQuote className="h-5 w-5" /> Radar Pedagógico
+          <Card className="border-slate-200 shadow-none">
+            <CardHeader className="border-b border-slate-100">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <MessageSquareQuote className="h-5 w-5 text-indigo-600" />
+                Radar pedagógico
               </CardTitle>
+              <CardDescription>Observações recentes que merecem contexto da gestão.</CardDescription>
             </CardHeader>
-            <CardContent className="flex-1 p-0 overflow-hidden relative">
-              <ScrollArea className="h-[600px] w-full p-4">
-                <ul className="space-y-4">
-                  {ultimasObservacoes.length > 0 ? ultimasObservacoes.map((obs, index) => (
-                    <li key={index} className="flex flex-col bg-gray-50 p-4 rounded-lg border border-gray-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-semibold text-gray-800 text-sm">{obs.titulo}</span>
-                        {(obs.data_criacao || obs.created_at) && (
-                          <span className="text-xs text-gray-400">
-                            {format(parseISO(obs.data_criacao || obs.created_at || ''), 'dd/MM', { locale: ptBR })}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm text-gray-600 italic mb-3">"{obs.descricao}"</p>
-                      <span className="text-xs font-medium text-gray-500 bg-white px-2 py-1 rounded border w-fit">{obs.aluno_nome}</span>
+            <CardContent className="p-0">
+              <ScrollArea className="h-[520px]">
+                <ul className="space-y-3 p-4">
+                  {ultimasObservacoes.length > 0 ? (
+                    ultimasObservacoes.map((obs, index) => (
+                      <li key={`${obs.aluno_nome}-${index}`} className="rounded-xl border border-slate-200 p-4">
+                        <div className="mb-2 flex items-start justify-between gap-3">
+                          <span className="text-sm font-semibold text-slate-800">{obs.titulo}</span>
+                          {(obs.data_criacao || obs.created_at) && (
+                            <span className="shrink-0 text-xs text-slate-400">
+                              {format(parseISO(obs.data_criacao || obs.created_at || ''), 'dd/MM', {
+                                locale: ptBR,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm leading-relaxed text-slate-600">{obs.descricao}</p>
+                        <span className="mt-3 inline-flex rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
+                          {obs.aluno_nome}
+                        </span>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="py-16 text-center text-sm text-slate-500">
+                      Nenhuma observação recente.
                     </li>
-                  )) : <div className="text-center text-gray-400 mt-10">Nenhuma observação recente.</div>}
+                  )}
                 </ul>
               </ScrollArea>
             </CardContent>
           </Card>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

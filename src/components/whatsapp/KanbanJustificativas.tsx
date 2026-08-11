@@ -55,7 +55,7 @@ export default function KanbanJustificativas() {
 
     const fetchJustificativas = async () => {
         try {
-            // @ts-ignore
+            // @ts-expect-error — tabela ainda não está nos tipos auto-gerados
             const { data, error } = await supabase
                 .from('whatsapp_justificativas')
                 .select(`
@@ -90,7 +90,7 @@ export default function KanbanJustificativas() {
     const handleAction = async (id: string, newStatus: JustificativaStatus) => {
         setIsProcessing(id);
         try {
-            // @ts-ignore
+            // @ts-expect-error — RPC ainda não está nos tipos auto-gerados
             const { data, error } = await supabase.rpc('processar_justificativa_kanban', {
                 p_justificativa_id: id,
                 p_novo_status: newStatus,
@@ -146,7 +146,7 @@ export default function KanbanJustificativas() {
 
         // 3. Deletar o ticket do Kanban para limpeza
         try {
-            // @ts-ignore
+            // @ts-expect-error — tabela ainda não está nos tipos auto-gerados
             const { error: deleteError } = await supabase
                 .from('whatsapp_justificativas')
                 .delete()
@@ -176,7 +176,7 @@ export default function KanbanJustificativas() {
         if (!deleteTargetId) return;
         setIsDeleting(true);
         try {
-            // @ts-ignore
+            // @ts-expect-error — tabela ainda não está nos tipos auto-gerados
             const { error } = await supabase
                 .from('whatsapp_justificativas')
                 .delete()
@@ -202,7 +202,7 @@ export default function KanbanJustificativas() {
 
     if (isLoading) {
         return (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 animate-pulse">
                 {[1, 2, 3].map(i => (
                     <div key={i} className="bg-slate-100 rounded-xl p-4 h-96">
                         <Skeleton className="h-6 w-1/2 mb-4 bg-slate-200" />
@@ -216,11 +216,11 @@ export default function KanbanJustificativas() {
 
     return (
         <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[calc(100vh-280px)] overflow-hidden">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:h-[calc(100dvh-220px)] xl:overflow-hidden">
                 {/* Coluna PENDENTE */}
-                <div className="flex flex-col bg-slate-50 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                <section aria-labelledby="justificativas-pendentes" className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 xl:min-h-0">
                     <div className="bg-slate-100 border-b border-slate-200 p-3 flex justify-between items-center shrink-0">
-                        <h3 className="font-semibold text-slate-700 flex items-center gap-2">
+                        <h3 id="justificativas-pendentes" className="font-semibold text-slate-800 flex items-center gap-2">
                             <Clock className="w-4 h-4 text-orange-500" /> Novas Justificativas
                         </h3>
                         <Badge variant="secondary" className="bg-orange-100 text-orange-700 hover:bg-orange-100">{pendentes.length}</Badge>
@@ -244,37 +244,37 @@ export default function KanbanJustificativas() {
                             ))
                         )}
                     </div>
-                </div>
+                </section>
 
                 {/* Coluna APROVADAS */}
-                <div className="flex flex-col bg-emerald-50/30 border border-emerald-100 rounded-xl overflow-hidden shadow-sm">
+                <section aria-labelledby="justificativas-aprovadas" className="flex min-h-[360px] flex-col overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50/30 xl:min-h-0">
                     <div className="bg-emerald-100/50 border-b border-emerald-200 p-3 flex justify-between items-center shrink-0">
-                        <h3 className="font-semibold text-emerald-800 flex items-center gap-2">
+                        <h3 id="justificativas-aprovadas" className="font-semibold text-emerald-900 flex items-center gap-2">
                             <Check className="w-4 h-4 text-emerald-600" /> Aprovadas (Falta Abonada)
                         </h3>
                         <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">{aprovadas.length}</Badge>
                     </div>
-                    <div className="p-3 overflow-y-auto flex-1 space-y-3 custom-scrollbar opacity-80 hover:opacity-100 transition-opacity">
+                    <div className="p-3 overflow-y-auto flex-1 space-y-3 custom-scrollbar">
                         {aprovadas.map(j => (
                             <JustificativaCard key={j.id} j={j} isProcessing={false} onAction={handleAction} onRecusar={handleRecusarClick} onDelete={handleDeleteClick} readOnly />
                         ))}
                     </div>
-                </div>
+                </section>
 
                 {/* Coluna RECUSADAS */}
-                <div className="flex flex-col bg-rose-50/30 border border-rose-100 rounded-xl overflow-hidden shadow-sm">
+                <section aria-labelledby="justificativas-recusadas" className="flex min-h-[360px] flex-col overflow-hidden rounded-xl border border-rose-200 bg-rose-50/30 xl:min-h-0">
                     <div className="bg-rose-100/50 border-b border-rose-200 p-3 flex justify-between items-center shrink-0">
-                        <h3 className="font-semibold text-rose-800 flex items-center gap-2">
+                        <h3 id="justificativas-recusadas" className="font-semibold text-rose-900 flex items-center gap-2">
                             <X className="w-4 h-4 text-rose-600" /> Recusadas
                         </h3>
                         <Badge variant="secondary" className="bg-rose-100 text-rose-700 hover:bg-rose-100">{recusadas.length}</Badge>
                     </div>
-                    <div className="p-3 overflow-y-auto flex-1 space-y-3 custom-scrollbar opacity-80 hover:opacity-100 transition-opacity">
+                    <div className="p-3 overflow-y-auto flex-1 space-y-3 custom-scrollbar">
                         {recusadas.map(j => (
                             <JustificativaCard key={j.id} j={j} isProcessing={false} onAction={handleAction} onRecusar={handleRecusarClick} onDelete={handleDeleteClick} readOnly />
                         ))}
                     </div>
-                </div>
+                </section>
             </div>
 
             {/* Modal de Recusa */}
@@ -324,14 +324,15 @@ function JustificativaCard({
     const horaRecib = format(new Date(j.data_recebimento), "HH:mm");
 
     return (
-        <Card className="p-3 border-slate-200 shadow-sm bg-white hover:shadow-md transition-shadow relative group">
+        <Card className="p-3 border-slate-200 bg-white hover:border-indigo-200 transition-colors relative group">
             {/* Botão excluir */}
             <button
                 onClick={() => onDelete(j.id)}
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-500 p-1 rounded"
+                className="absolute top-1.5 right-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                 title="Excluir justificativa"
+                aria-label={`Excluir justificativa de ${j.aluno?.nome || 'aluno'}`}
             >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
             </button>
 
             <div className="flex justify-between items-start mb-2">
@@ -339,13 +340,13 @@ function JustificativaCard({
                     <h4 className="font-semibold text-slate-800 text-sm">{j.aluno?.nome || 'Aluno Desconhecido'}</h4>
                     <p className="text-xs text-slate-500 font-medium">Turma: {j.aluno?.turma?.nome || 'Sem turma'}</p>
                 </div>
-                <span className="text-[10px] text-slate-400 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-100 mr-5">Às {horaRecib}</span>
+                <span className="text-xs text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-200 mr-8">Às {horaRecib}</span>
             </div>
 
             <div className="bg-indigo-50/50 border border-indigo-100 rounded-md p-2.5 my-3 relative">
                 <div className="absolute -left-1.5 top-3 w-3 h-3 bg-indigo-50/50 border-t border-l border-indigo-100 transform -rotate-45"></div>
                 <p className="text-sm text-slate-700 italic">"{j.mensagem_pai}"</p>
-                <p className="text-[10px] text-slate-400 mt-2 flex items-center justify-end">
+                <p className="text-xs text-slate-600 mt-2 flex items-center justify-end">
                     Originado de: {j.telefone_origem}
                 </p>
             </div>
@@ -360,7 +361,7 @@ function JustificativaCard({
                     <Button 
                         size="sm" 
                         variant="outline" 
-                        className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 h-8 text-xs"
+                        className="text-rose-700 border-rose-200 hover:bg-rose-50 hover:text-rose-800 min-h-10 text-sm"
                         disabled={isProcessing}
                         onClick={() => onRecusar(j)}
                     >
@@ -368,7 +369,7 @@ function JustificativaCard({
                     </Button>
                     <Button 
                         size="sm" 
-                        className="bg-emerald-500 hover:bg-emerald-600 text-white h-8 text-xs"
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white min-h-10 text-sm"
                         disabled={isProcessing}
                         onClick={() => onAction(j.id, 'APROVADA')}
                     >

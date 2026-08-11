@@ -17,6 +17,7 @@ import {
     ChevronRight, Zap, TicketCheck, Hash, Calendar, PhoneCall
 } from 'lucide-react';
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 // ═══════════════════════════════════════════════════
 // CONFIG MAPS
@@ -91,6 +92,7 @@ export default function BotSecretariaSuport() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'ABERTO' | 'EM_ATENDIMENTO' | 'FINALIZADO'>('all');
     const [showInfoPanel, setShowInfoPanel] = useState(true);
+    const [mobileInfoOpen, setMobileInfoOpen] = useState(false);
     const [contactInfo, setContactInfo] = useState<ContactInfo | null>(null);
     const [loadingContact, setLoadingContact] = useState(false);
 
@@ -120,7 +122,9 @@ export default function BotSecretariaSuport() {
                     const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbsGcxJE+Uy9u4diY1TY7L2754MitRkc3byHsmMU6OytjCfiYxUI/M2cN+KTBQj8vYwX0mMFCPzNjBfSYwUI/M2MF9JjBQj8zYwX0mME+PzNjBfSYwUI/M2cJ+');
                     audio.volume = 0.3;
                     audio.play().catch(() => {});
-                } catch {}
+                } catch {
+                    // O som é opcional e pode ser bloqueado pelo navegador.
+                }
             }
             prevTicketCountRef.current = data.length;
             
@@ -284,7 +288,7 @@ export default function BotSecretariaSuport() {
         if (!deleteTargetId) return;
         setClosingOrDeleting(true);
         try {
-            // @ts-ignore
+            // @ts-expect-error — tabela ainda não está nos tipos auto-gerados
             const { error } = await supabase.from('whatsapp_atendimentos').delete().eq('id', deleteTargetId);
             if (error) throw error;
             setTickets(prev => prev.filter(t => t.id !== deleteTargetId));
@@ -309,7 +313,7 @@ export default function BotSecretariaSuport() {
 
     return (
         <>
-        <div className="bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col" style={{ height: 'calc(100vh - 260px)', minHeight: 560 }}>
+        <div className="flex h-[calc(100dvh-210px)] min-h-[480px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white md:min-h-[560px]">
 
             {/* ═══ MAIN GRID ═══ */}
             <div className="flex flex-1 overflow-hidden">
@@ -328,10 +332,16 @@ export default function BotSecretariaSuport() {
                                 </div>
                                 <div>
                                     <h2 className="text-sm font-bold text-slate-800">Atendimentos</h2>
-                                    <p className="text-[10px] text-slate-400">{counts.total} conversas</p>
+                                    <p className="text-xs text-slate-600">{counts.total} conversas</p>
                                 </div>
                             </div>
-                            <Button variant="ghost" size="sm" onClick={loadTickets} disabled={loading} className="h-7 w-7 p-0">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={loadTickets}
+                                disabled={loading}
+                                aria-label="Atualizar atendimentos"
+                            >
                                 <Loader2 className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                             </Button>
                         </div>
@@ -344,10 +354,14 @@ export default function BotSecretariaSuport() {
                                 placeholder="Buscar por nome, telefone..."
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
-                                className="w-full pl-8 pr-8 py-1.5 text-xs border rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300"
+                                className="min-h-10 w-full rounded-lg border bg-white py-2 pl-9 pr-10 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                             />
                             {searchQuery && (
-                                <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2">
+                                <button
+                                    onClick={() => setSearchQuery('')}
+                                    className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-lg"
+                                    aria-label="Limpar busca"
+                                >
                                     <X className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600" />
                                 </button>
                             )}
@@ -365,7 +379,7 @@ export default function BotSecretariaSuport() {
                             <button
                                 key={tab.key}
                                 onClick={() => setStatusFilter(tab.key)}
-                                className={`flex-1 py-2 text-[10px] font-semibold transition-colors border-b-2 ${
+                                className={`min-h-10 flex-1 py-2 text-xs font-semibold transition-colors border-b-2 ${
                                     statusFilter === tab.key
                                         ? 'border-violet-500 text-violet-700'
                                         : 'border-transparent text-slate-400 hover:text-slate-600'
@@ -373,7 +387,7 @@ export default function BotSecretariaSuport() {
                             >
                                 {tab.label}
                                 {tab.count > 0 && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[9px] ${
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs ${
                                         statusFilter === tab.key 
                                             ? 'bg-violet-100 text-violet-700' 
                                             : 'bg-slate-100 text-slate-500'
@@ -436,23 +450,23 @@ export default function BotSecretariaSuport() {
                                                         <span className={`font-semibold text-sm truncate ${isNew ? 'text-slate-900' : 'text-slate-700'}`}>
                                                             {ticket.nome_contato || formatPhone(ticket.telefone_origem)}
                                                         </span>
-                                                        <span className="text-[10px] text-slate-400 whitespace-nowrap ml-2 shrink-0">
+                                                        <span className="text-xs text-slate-600 whitespace-nowrap ml-2 shrink-0">
                                                             {format(new Date(ticket.updated_at || ticket.created_at), 'HH:mm')}
                                                         </span>
                                                     </div>
 
                                                     <div className="flex items-center gap-1.5 mt-0.5">
-                                                        <Badge variant="outline" className={`text-[9px] px-1.5 py-0 h-4 border ${setorCfg.bg} ${setorCfg.color} font-medium`}>
+                                                        <Badge variant="outline" className={`min-h-5 border px-1.5 py-0 text-xs ${setorCfg.bg} ${setorCfg.color} font-medium`}>
                                                             {setorCfg.label}
                                                         </Badge>
                                                         {isNew && (
-                                                            <Badge className="text-[9px] px-1.5 py-0 h-4 bg-orange-100 text-orange-700 hover:bg-orange-100 font-medium border-0">
+                                                            <Badge className="min-h-5 border-0 bg-orange-100 px-1.5 py-0 text-xs font-medium text-orange-800 hover:bg-orange-100">
                                                                 Novo
                                                             </Badge>
                                                         )}
                                                     </div>
 
-                                                    <p className={`text-[11px] mt-1 truncate ${lastMsgFromParent ? 'text-slate-700 font-medium' : 'text-slate-400'}`}>
+                                                    <p className={`mt-1 truncate text-sm ${lastMsgFromParent ? 'text-slate-700 font-medium' : 'text-slate-500'}`}>
                                                         {lastMsg 
                                                             ? `${lastMsg.remetente === 'secretaria' ? '🏫 ' : ''}${lastMsg.mensagem}`
                                                             : ticket.mensagem_inicial || 'Nova solicitação'
@@ -472,9 +486,10 @@ export default function BotSecretariaSuport() {
                                         {/* Delete on hover */}
                                         <button
                                             onClick={(e) => { e.stopPropagation(); setDeleteTargetId(ticket.id); setConfirmDelete(true); }}
-                                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-500 p-1 rounded"
+                                            className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                                            aria-label={`Excluir conversa de ${ticket.nome_contato || formatPhone(ticket.telefone_origem)}`}
                                         >
-                                            <Trash2 className="w-3 h-3" />
+                                            <Trash2 className="w-4 h-4" />
                                         </button>
                                     </div>
                                 );
@@ -500,7 +515,11 @@ export default function BotSecretariaSuport() {
                             {/* Chat Header */}
                             <div className="px-4 py-2.5 bg-white border-b flex items-center justify-between shrink-0 shadow-sm">
                                 <div className="flex items-center gap-3">
-                                    <button onClick={() => setSelectedTicketId(null)} className="md:hidden text-slate-500 hover:text-slate-700">
+                                    <button
+                                        onClick={() => setSelectedTicketId(null)}
+                                        className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-800 md:hidden"
+                                        aria-label="Voltar para a lista de atendimentos"
+                                    >
                                         <ArrowLeft className="w-5 h-5" />
                                     </button>
                                     <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${getAvatarColor(selectedTicket.telefone_origem)} flex items-center justify-center text-white font-bold text-sm shadow-sm`}>
@@ -511,32 +530,43 @@ export default function BotSecretariaSuport() {
                                             {selectedTicket.nome_contato || formatPhone(selectedTicket.telefone_origem)}
                                         </h3>
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <Badge variant="outline" className={`text-[9px] px-1.5 py-0 h-4 border ${SETOR_CONFIG[selectedTicket.setor]?.bg} ${SETOR_CONFIG[selectedTicket.setor]?.color}`}>
+                                            <Badge variant="outline" className={`min-h-5 border px-1.5 py-0 text-xs ${SETOR_CONFIG[selectedTicket.setor]?.bg} ${SETOR_CONFIG[selectedTicket.setor]?.color}`}>
                                                 {SETOR_CONFIG[selectedTicket.setor]?.icon}
                                                 <span className="ml-1">{SETOR_CONFIG[selectedTicket.setor]?.label}</span>
                                             </Badge>
-                                            <span className={`inline-flex items-center gap-1 text-[9px] font-medium px-1.5 py-0 h-4 rounded-full ${STATUS_CONFIG[selectedTicket.status]?.bgColor} ${STATUS_CONFIG[selectedTicket.status]?.textColor}`}>
+                                            <span className={`inline-flex min-h-5 items-center gap-1 rounded-full px-1.5 py-0 text-xs font-medium ${STATUS_CONFIG[selectedTicket.status]?.bgColor} ${STATUS_CONFIG[selectedTicket.status]?.textColor}`}>
                                                 <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[selectedTicket.status]?.dotColor}`} />
                                                 {STATUS_CONFIG[selectedTicket.status]?.label}
                                             </span>
-                                            <span className="text-[10px] text-slate-400">
+                                            <span className="text-xs text-slate-600">
                                                 {formatDistanceToNow(new Date(selectedTicket.created_at), { locale: ptBR, addSuffix: true })}
                                             </span>
                                         </div>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-1">
-                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-600 hidden lg:flex"
-                                        onClick={() => setShowInfoPanel(!showInfoPanel)}>
+                                    <Button variant="ghost" size="icon" className="hidden text-slate-600 hover:text-slate-800 lg:flex"
+                                        onClick={() => setShowInfoPanel(!showInfoPanel)}
+                                        aria-label={showInfoPanel ? 'Ocultar informações do contato' : 'Mostrar informações do contato'}>
                                         <Info className="w-4 h-4" />
                                     </Button>
-                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-rose-500"
-                                        onClick={() => { setDeleteTargetId(selectedTicket.id); setConfirmDelete(true); }}>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-slate-600 hover:text-indigo-700 lg:hidden"
+                                        onClick={() => setMobileInfoOpen(true)}
+                                        aria-label="Abrir informações do contato"
+                                    >
+                                        <Info className="w-4 h-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className="text-slate-600 hover:text-rose-700"
+                                        onClick={() => { setDeleteTargetId(selectedTicket.id); setConfirmDelete(true); }}
+                                        aria-label="Excluir conversa">
                                         <Trash2 className="w-4 h-4" />
                                     </Button>
                                     {selectedTicket.status !== 'FINALIZADO' && (
                                         <Button variant="outline" size="sm"
-                                            className="border-green-200 text-green-700 hover:bg-green-50 h-8 text-xs"
+                                            className="min-h-10 border-green-200 text-sm text-green-700 hover:bg-green-50"
                                             onClick={() => setConfirmClose(true)}>
                                             <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Finalizar
                                         </Button>
@@ -549,7 +579,7 @@ export default function BotSecretariaSuport() {
                                 
                                 {/* Date pill */}
                                 <div className="flex justify-center">
-                                    <span className="text-[10px] text-slate-500 bg-white/90 px-3 py-1 rounded-full shadow-sm font-medium">
+                                    <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
                                         {format(new Date(selectedTicket.created_at), "dd 'de' MMMM 'às' HH:mm", { locale: ptBR })}
                                     </span>
                                 </div>
@@ -558,11 +588,11 @@ export default function BotSecretariaSuport() {
                                 {selectedTicket.mensagem_inicial && (
                                     <div className="flex justify-start">
                                         <div className="bg-white rounded-lg rounded-tl-sm shadow-sm p-3 max-w-[70%] border border-slate-100">
-                                            <p className="text-[10px] font-semibold text-violet-600 mb-0.5">
+                                            <p className="mb-0.5 text-xs font-semibold text-violet-700">
                                                 👤 {selectedTicket.nome_contato || 'Responsável'}
                                             </p>
-                                            <p className="text-[13px] text-slate-700 whitespace-pre-wrap leading-relaxed">{selectedTicket.mensagem_inicial}</p>
-                                            <p className="text-[10px] text-slate-400 text-right mt-1">{format(new Date(selectedTicket.created_at), 'HH:mm')}</p>
+                                            <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{selectedTicket.mensagem_inicial}</p>
+                                            <p className="mt-1 text-right text-xs text-slate-600">{format(new Date(selectedTicket.created_at), 'HH:mm')}</p>
                                         </div>
                                     </div>
                                 )}
@@ -577,14 +607,14 @@ export default function BotSecretariaSuport() {
                                                     ? 'bg-[#d9fdd3] rounded-tr-sm border border-green-100' 
                                                     : 'bg-white rounded-tl-sm border border-slate-100'
                                             }`}>
-                                                <p className={`text-[10px] font-semibold mb-0.5 ${isSecretaria ? 'text-green-700' : 'text-violet-600'}`}>
+                                                <p className={`mb-0.5 text-xs font-semibold ${isSecretaria ? 'text-green-800' : 'text-violet-700'}`}>
                                                     {isSecretaria 
                                                         ? `🏫 ${r.atendente || 'Secretaria'}` 
                                                         : `👤 ${selectedTicket.nome_contato || 'Responsável'}`
                                                     }
                                                 </p>
-                                                <p className="text-[13px] text-slate-700 whitespace-pre-wrap leading-relaxed">{r.mensagem}</p>
-                                                <p className="text-[10px] text-slate-400 text-right mt-1">
+                                                <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{r.mensagem}</p>
+                                                <p className="mt-1 text-right text-xs text-slate-600">
                                                     {r.timestamp ? format(new Date(r.timestamp), 'HH:mm') : ''}
                                                 </p>
                                             </div>
@@ -601,7 +631,7 @@ export default function BotSecretariaSuport() {
                                     <div className="px-3 pt-2 flex gap-1.5 overflow-x-auto scrollbar-none">
                                         {QUICK_REPLIES.map((qr, i) => (
                                             <button key={i} onClick={() => handleQuickReply(qr)}
-                                                className="shrink-0 text-[10px] px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-violet-50 hover:border-violet-200 hover:text-violet-700 transition-colors">
+                                                className="min-h-8 shrink-0 rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-800">
                                                 {qr.substring(0, 35)}{qr.length > 35 ? '...' : ''}
                                             </button>
                                         ))}
@@ -610,7 +640,7 @@ export default function BotSecretariaSuport() {
                                     <div className="p-3 flex items-end gap-2">
                                         <div className="flex-1 flex flex-col gap-1.5">
                                             <div className="flex items-center gap-1.5">
-                                                <span className="text-[10px] text-slate-400 font-medium">Assinar como:</span>
+                                                <span className="text-xs text-slate-600 font-medium">Assinar como:</span>
                                                 <input
                                                     type="text"
                                                     value={attendantName}
@@ -619,7 +649,7 @@ export default function BotSecretariaSuport() {
                                                         sessionStorage.setItem('bot_attendant_name', e.target.value);
                                                     }}
                                                     placeholder="Seu nome"
-                                                    className="border rounded px-2 py-0.5 text-[11px] w-28 focus:outline-none focus:border-violet-300 bg-slate-50"
+                                                    className="min-h-8 w-32 rounded border bg-slate-50 px-2 py-1 text-xs focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                                                 />
                                             </div>
                                             <textarea
@@ -627,7 +657,7 @@ export default function BotSecretariaSuport() {
                                                 value={replyText}
                                                 onChange={(e) => setReplyText(e.target.value)}
                                                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply(); } }}
-                                                className="resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300 min-h-[42px] max-h-[100px]"
+                                                className="min-h-11 max-h-[120px] resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                                                 rows={1}
                                                 disabled={sending}
                                             />
@@ -671,7 +701,7 @@ export default function BotSecretariaSuport() {
                                     <Phone className="w-3 h-3" />
                                     <span className="text-xs">{formatPhone(selectedTicket.telefone_origem)}</span>
                                 </div>
-                                <Badge variant="outline" className={`mt-2 ${SETOR_CONFIG[selectedTicket.setor]?.bg} ${SETOR_CONFIG[selectedTicket.setor]?.color} text-[10px]`}>
+                                <Badge variant="outline" className={`mt-2 ${SETOR_CONFIG[selectedTicket.setor]?.bg} ${SETOR_CONFIG[selectedTicket.setor]?.color} text-xs`}>
                                     {SETOR_CONFIG[selectedTicket.setor]?.icon}
                                     <span className="ml-1">{SETOR_CONFIG[selectedTicket.setor]?.label}</span>
                                 </Badge>
@@ -680,7 +710,7 @@ export default function BotSecretariaSuport() {
 
                         {/* Student Info */}
                         <div className="p-4 border-b">
-                            <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
                                 <GraduationCap className="w-3.5 h-3.5" /> Aluno(s) Vinculado(s)
                             </h4>
                             {loadingContact ? (
@@ -695,11 +725,11 @@ export default function BotSecretariaSuport() {
                                             <p className="text-sm font-semibold text-slate-800">{aluno.nome}</p>
                                             <div className="flex items-center gap-3 mt-1.5">
                                                 {aluno.turma_nome && (
-                                                    <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                                                    <span className="text-xs text-slate-600 flex items-center gap-1">
                                                         <GraduationCap className="w-3 h-3" /> {aluno.turma_nome}
                                                     </span>
                                                 )}
-                                                <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                                                <span className="text-xs text-slate-600 flex items-center gap-1">
                                                     <Hash className="w-3 h-3" /> {aluno.matricula}
                                                 </span>
                                             </div>
@@ -713,17 +743,17 @@ export default function BotSecretariaSuport() {
 
                         {/* Stats */}
                         <div className="p-4 border-b">
-                            <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
                                 <TicketCheck className="w-3.5 h-3.5" /> Informações
                             </h4>
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="bg-white rounded-lg p-3 border border-slate-100 text-center">
                                     <p className="text-lg font-bold text-violet-600">{contactInfo?.tickets_anteriores || 1}</p>
-                                    <p className="text-[10px] text-slate-400">Tickets Total</p>
+                                    <p className="text-xs text-slate-600">Tickets totais</p>
                                 </div>
                                 <div className="bg-white rounded-lg p-3 border border-slate-100 text-center">
                                     <p className="text-lg font-bold text-emerald-600">{selectedTicket.respostas?.length || 0}</p>
-                                    <p className="text-[10px] text-slate-400">Mensagens</p>
+                                    <p className="text-xs text-slate-600">Mensagens</p>
                                 </div>
                             </div>
                             {contactInfo?.primeiro_contato && (
@@ -731,7 +761,7 @@ export default function BotSecretariaSuport() {
                                     <div className="flex items-center gap-2">
                                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                                         <div>
-                                            <p className="text-[10px] text-slate-400">Primeiro contato</p>
+                                            <p className="text-xs text-slate-600">Primeiro contato</p>
                                             <p className="text-xs font-medium text-slate-700">
                                                 {format(new Date(contactInfo.primeiro_contato), "dd/MM/yyyy", { locale: ptBR })}
                                             </p>
@@ -743,21 +773,21 @@ export default function BotSecretariaSuport() {
 
                         {/* Ticket Details */}
                         <div className="p-4">
-                            <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
                                 <FileText className="w-3.5 h-3.5" /> Detalhes do Ticket
                             </h4>
                             <div className="space-y-2.5">
                                 <div className="flex items-start gap-2">
                                     <Hash className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] text-slate-400">ID</p>
+                                        <p className="text-xs text-slate-600">ID</p>
                                         <p className="text-xs font-mono text-slate-600">{selectedTicket.id.substring(0, 8)}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-2">
                                     <Calendar className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] text-slate-400">Criado em</p>
+                                        <p className="text-xs text-slate-600">Criado em</p>
                                         <p className="text-xs text-slate-600">
                                             {format(new Date(selectedTicket.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                                         </p>
@@ -766,7 +796,7 @@ export default function BotSecretariaSuport() {
                                 <div className="flex items-start gap-2">
                                     <Clock className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] text-slate-400">Última atualização</p>
+                                        <p className="text-xs text-slate-600">Última atualização</p>
                                         <p className="text-xs text-slate-600">
                                             {formatDistanceToNow(new Date(selectedTicket.updated_at || selectedTicket.created_at), { locale: ptBR, addSuffix: true })}
                                         </p>
@@ -780,6 +810,76 @@ export default function BotSecretariaSuport() {
 
             </div>
         </div>
+
+        <Sheet open={mobileInfoOpen} onOpenChange={setMobileInfoOpen}>
+            <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+                <SheetHeader className="pr-8 text-left">
+                    <SheetTitle>Informações do contato</SheetTitle>
+                    <SheetDescription>
+                        Dados do responsável, alunos vinculados e contexto do atendimento.
+                    </SheetDescription>
+                </SheetHeader>
+
+                {selectedTicket && (
+                    <div className="mt-6 space-y-6">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                            <p className="font-semibold text-slate-900">
+                                {selectedTicket.nome_contato || 'Responsável'}
+                            </p>
+                            <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+                                <Phone className="h-4 w-4" />
+                                {formatPhone(selectedTicket.telefone_origem)}
+                            </p>
+                            <Badge variant="outline" className={`mt-3 ${SETOR_CONFIG[selectedTicket.setor]?.bg} ${SETOR_CONFIG[selectedTicket.setor]?.color}`}>
+                                {SETOR_CONFIG[selectedTicket.setor]?.icon}
+                                <span className="ml-1">{SETOR_CONFIG[selectedTicket.setor]?.label}</span>
+                            </Badge>
+                        </div>
+
+                        <section aria-labelledby="mobile-students-title">
+                            <h3 id="mobile-students-title" className="mb-3 text-sm font-bold text-slate-900">
+                                Alunos vinculados
+                            </h3>
+                            {loadingContact ? (
+                                <div className="space-y-2">
+                                    <Skeleton className="h-16 w-full rounded-lg" />
+                                    <Skeleton className="h-16 w-full rounded-lg" />
+                                </div>
+                            ) : contactInfo?.alunos?.length ? (
+                                <div className="space-y-2">
+                                    {contactInfo.alunos.map((aluno, index) => (
+                                        <div key={`${aluno.id}-${index}`} className="rounded-lg border border-slate-200 bg-white p-3">
+                                            <p className="font-semibold text-slate-900">{aluno.nome}</p>
+                                            <p className="mt-1 text-sm text-slate-600">
+                                                {[aluno.turma_nome, `Matrícula ${aluno.matricula}`].filter(Boolean).join(' · ')}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-slate-600">Nenhum aluno vinculado a este telefone.</p>
+                            )}
+                        </section>
+
+                        <section aria-labelledby="mobile-history-title">
+                            <h3 id="mobile-history-title" className="mb-3 text-sm font-bold text-slate-900">
+                                Histórico
+                            </h3>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                    <p className="text-xl font-bold text-indigo-700">{contactInfo?.tickets_anteriores || 1}</p>
+                                    <p className="text-xs text-slate-600">Tickets totais</p>
+                                </div>
+                                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                    <p className="text-xl font-bold text-emerald-700">{selectedTicket.respostas?.length || 0}</p>
+                                    <p className="text-xs text-slate-600">Mensagens</p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                )}
+            </SheetContent>
+        </Sheet>
 
         {/* Dialogs */}
         <ConfirmDialog

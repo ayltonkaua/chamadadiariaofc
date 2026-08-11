@@ -13,6 +13,11 @@ export interface WhatsAppBotConfig {
     grupo_busca_ativa_id: string | null;
     grupos_favoritos: Array<{ id: string; name: string }>;
     auto_falta_diaria: boolean;
+    auto_falta_imediata?: boolean;
+    falta_imediata_tolerancia_min?: number;
+    horario_silencioso_inicio?: string;
+    horario_silencioso_fim?: string;
+    limite_mensagens_aluno_dia?: number;
     auto_consecutiva: boolean;
     auto_mensal: boolean;
     horario_falta_diaria: string;
@@ -21,6 +26,30 @@ export interface WhatsAppBotConfig {
     motivo_sem_aula: string;    // NOVO CAMPO
     created_at: string;
     updated_at: string;
+}
+
+export interface AutomationQueueStatus {
+    enabled: boolean;
+    workerId: string;
+    eventsWorkerRunning: boolean;
+    dispatcherRunning: boolean;
+    queue: null | {
+        queue: string;
+        paused: boolean;
+        sendIntervalMs: number;
+        counts: Record<string, number>;
+    };
+    deliveries: Record<string, number>;
+    outbox: Record<string, number>;
+    recentRuns: Array<{
+        id: string;
+        regra_codigo: string;
+        status: string;
+        enfileirados: number;
+        falhas: number;
+        started_at: string;
+        finished_at: string | null;
+    }>;
 }
 
 export interface WhatsAppLog {

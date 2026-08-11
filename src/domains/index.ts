@@ -66,7 +66,7 @@ export { observacoesService } from './observacoes';
 export type { Observacao } from './observacoes';
 
 // Gestor (Admin Dashboard)
-export { gestorService } from './gestor';
+export { buscaAtivaService, gestorService } from './gestor';
 export type {
     KpiData,
     KpiAdminData,
@@ -80,6 +80,18 @@ export type {
     UltimaPresenca,
     FrequenciaDisciplinaData,
     FaltasDiaSemanaData
+} from './gestor';
+export type {
+    AlunoCasoBuscaAtiva,
+    BuscaAtivaStatus,
+    CasoBuscaAtiva,
+    NivelRisco,
+    PresencaBuscaAtiva,
+    ResumoBuscaAtiva
+} from './gestor';
+export {
+    BARREIRAS_BUSCA_ATIVA,
+    STATUS_LABELS
 } from './gestor';
 
 // Acesso (User Access Management)

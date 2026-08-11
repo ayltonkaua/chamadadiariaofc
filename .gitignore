@@ -72,5 +72,6 @@ portal-aluno-frontend/
 portal-aluno-api/
 super-admin-frontend/
 super-admin-api/
+open-design/
 supabase/.temp/
 **/._*

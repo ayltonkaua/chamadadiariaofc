@@ -78,9 +78,9 @@ const NotificacoesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-6">
-      <div className="max-w-4xl mx-auto px-4">
-        <div className="flex items-center mb-6">
+    <div className="min-h-0">
+      <div className="app-page max-w-4xl">
+        <div className="app-page-header">
           <Button variant="ghost" className="mr-2" onClick={() => navigate("/dashboard")}>
             <ArrowLeft size={18} />
           </Button>

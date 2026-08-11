@@ -267,10 +267,10 @@ export const gestorService = {
 
         const { data, error } = await supabase
             .from('registros_contato_busca_ativa' as any)
-            .select('aluno_id, data_contato, status_funil, forma_contato, justificativa_faltas, monitor_responsavel')
+            .select('aluno_id, data_contato, created_at, status_funil, forma_contato, justificativa_faltas, monitor_responsavel, template_id, resultado_contato')
             .eq('escola_id', escolaId)
             .in('aluno_id', alunoIds)
-            .order('data_contato', { ascending: false });
+            .order('created_at', { ascending: false });
 
         if (error) {
             log.warn('Failed to fetch registros busca ativa', { error: String(error) });
@@ -280,15 +280,17 @@ export const gestorService = {
         const map = new Map<string, { contatado: boolean, ultimoContato?: string, totalContatos: number, ultimoStatus?: string, historico: any[] }>();
         for (const row of ((data as any[]) || [])) {
             const existing = map.get(row.aluno_id);
+            const contatoConfirmado = row.resultado_contato !== 'WHATSAPP_ABERTO';
             if (!existing) {
                 map.set(row.aluno_id, { 
-                    contatado: true, 
-                    ultimoContato: row.data_contato, 
+                    contatado: contatoConfirmado,
+                    ultimoContato: row.created_at || row.data_contato,
                     totalContatos: 1,
                     ultimoStatus: row.status_funil,
                     historico: [row]
                 });
             } else {
+                existing.contatado = existing.contatado || contatoConfirmado;
                 existing.totalContatos++;
                 existing.historico.push(row);
             }

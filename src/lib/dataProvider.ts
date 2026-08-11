@@ -619,14 +619,17 @@ export async function getPresencasByTurmaData(
 /**
  * Get all presencas for a turma (historical) - OFFLINE-FIRST
  */
-export async function getPresencasByTurma(turmaId: string): Promise<DataProviderResult<PresencaData[]>> {
+export async function getPresencasByTurma(
+    turmaId: string,
+    desde?: string
+): Promise<DataProviderResult<PresencaData[]>> {
     // 1. Get local pending/synced chamadas (Always read local first)
     let localPresencas: PresencaData[] = [];
     try {
         const allChamadas = await getAllChamadas();
         // Filtrar por turma e achatar registros
         localPresencas = allChamadas
-            .filter(c => c.turma_id === turmaId)
+            .filter(c => c.turma_id === turmaId && (!desde || c.data_chamada >= desde))
             .flatMap(c => c.registros.map(r => ({
                 aluno_id: r.aluno_id,
                 turma_id: c.turma_id,
@@ -645,10 +648,16 @@ export async function getPresencasByTurma(turmaId: string): Promise<DataProvider
     }
 
     try {
-        const { data, error } = await supabase
+        let query = supabase
             .from('presencas')
             .select('id, aluno_id, turma_id, escola_id, data_chamada, presente, falta_justificada')
             .eq('turma_id', turmaId);
+
+        if (desde) {
+            query = query.gte('data_chamada', desde);
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
 
