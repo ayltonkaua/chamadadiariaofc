@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { SiepeSessionProvider } from "@/contexts/SiepeSessionContext";
 import { EscolaConfigProvider } from "@/contexts/EscolaConfigContext";
 import EscolaThemeProvider from "@/components/EscolaThemeProvider";
 import Layout from "@/components/layout/Layout";
@@ -25,7 +26,6 @@ import HistoricoChamadaPage from "@/pages/HistoricoChamadaPage";
 import AtestadosPage from "@/pages/AtestadosPage";
 import RegistroAtrasosPage from "@/pages/RegistroAtrasosPage";
 import NotificacoesPage from "@/pages/NotificacoesPage";
-import ConsultarFaltasPage from "@/pages/ConsultarFaltasPage";
 import AlunoPage from "@/pages/AlunoPage";
 import PerfilEscolaPage from "@/pages/PerfilEscolaPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
@@ -36,6 +36,8 @@ import MigrarTurmasPage from "@/pages/MigrarTurmasPage";
 import ArquivosAnoPage from "@/pages/ArquivosAnoPage";
 import ArquivosListPage from "@/pages/ArquivosListPage";
 import ForcePasswordChangePage from "@/pages/ForcePasswordChangePage";
+import PendingApprovalPage from "@/pages/PendingApprovalPage";
+import AuditoriaPage from "@/pages/AuditoriaPage";
 import MapaAlunosPage from "@/pages/MapaAlunosPage";
 import {
   EvasaoPage,
@@ -140,6 +142,7 @@ const App = () => {
       <QueryProvider>
         <OfflineBanner />
         <AuthProvider>
+          <SiepeSessionProvider>
           <EscolaConfigProvider>
             <EscolaThemeProvider>
               <TooltipProvider>
@@ -160,6 +163,7 @@ const App = () => {
                     <Route path="/forgot-password" element={<Layout showSidebar={false}><ForgotPasswordPage /></Layout>} />
                     <Route path="/update-password" element={<Layout showSidebar={false}><UpdatePasswordPage /></Layout>} />
                     <Route path="/trocar-senha" element={<ForcePasswordChangePage />} />
+                    <Route path="/aguardando-aprovacao" element={<PendingApprovalPage />} />
                     <Route path="/student-query" element={<StudentQueryPage />} />
 
                     {/* --- Rotas Autenticadas (Todas/Comum) --- */}
@@ -176,7 +180,6 @@ const App = () => {
                         </Route>
 
                         <Route path="/historico-chamada/:turmaId" element={<HistoricoChamadaPage />} />
-                        <Route path="/consultar-faltas" element={<ConsultarFaltasPage />} />
                         <Route path="/atestados" element={<AtestadosPage />} />
                         <Route path="/disciplinas" element={<DisciplinasPage />} />
                         <Route path="/registro-atrasos" element={<RegistroAtrasosPage />} />
@@ -209,10 +212,11 @@ const App = () => {
                       </Route>
                     </Route>
 
-                    {/* Gestão de Programas Sociais (Novo) */}
-                    <Route element={<ProtectedRoute allowedTypes={['admin', 'diretor']} />}>
+                    {/* Gestão de Programas Sociais e Auditoria */}
+                    <Route element={<ProtectedRoute allowedRoles={['admin', 'diretor', 'super_admin']} />}>
                       <Route element={<Layout><Outlet /></Layout>}>
                         <Route path="/gestor/programas" element={<LazyGerenciarProgramasPage />} />
+                        <Route path="/auditoria" element={<AuditoriaPage />} />
                       </Route>
                     </Route>
 
@@ -224,6 +228,7 @@ const App = () => {
               </TooltipProvider>
             </EscolaThemeProvider>
           </EscolaConfigProvider>
+          </SiepeSessionProvider>
         </AuthProvider>
       </QueryProvider>
     </ErrorBoundary>

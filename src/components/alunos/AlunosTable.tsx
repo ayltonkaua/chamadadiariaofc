@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { AlunoTurmaResumo } from "@/hooks/useAlunosTurma";
+import { SiepeRiscoBadge } from "@/components/siepe/SiepeRiscoBadge";
 import { cn } from "@/lib/utils";
 
 type FiltroAlunos = "todos" | "faltou_hoje" | "atencao" | "consecutivas";
@@ -317,6 +318,11 @@ const AlunosTable = ({
                     <p className="mt-1 text-sm">
                       <FrequenciaValue aluno={aluno} />
                     </p>
+                    {(aluno.frequenciaSiepe !== null && aluno.frequenciaSiepe !== undefined) && (
+                      <p className="mt-0.5 text-[10px] font-medium text-indigo-700">
+                        SIEPE: {aluno.frequenciaSiepe.toFixed(1)}%
+                      </p>
+                    )}
                   </div>
                   <div className="border-x border-slate-200">
                     <p className="text-[10px] uppercase tracking-wide text-slate-500">Consecutivas</p>
@@ -418,6 +424,28 @@ const AlunosTable = ({
                       <p className="text-xs text-slate-500">
                         {aluno.faltas} faltas em {aluno.totalChamadas} registros
                       </p>
+                    )}
+                    {((aluno.frequenciaSiepe !== null && aluno.frequenciaSiepe !== undefined) ||
+                      (aluno.faltasSiepeFNJ || 0) > 0 ||
+                      (aluno.faltasSiepeFJ || 0) > 0) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-800">
+                          <span>
+                            SIEPE:{" "}
+                            {aluno.frequenciaSiepe !== null && aluno.frequenciaSiepe !== undefined
+                              ? `${aluno.frequenciaSiepe.toFixed(1)}%`
+                              : "—"}
+                          </span>
+                          {((aluno.faltasSiepeFNJ || 0) > 0 || (aluno.faltasSiepeFJ || 0) > 0) && (
+                            <span className="text-indigo-600">
+                              ({aluno.faltasSiepeFNJ || 0} FNJ / {aluno.faltasSiepeFJ || 0} FJ)
+                            </span>
+                          )}
+                        </div>
+                        {aluno.riscoSiepe && aluno.riscoSiepe.nivel !== "sem_dados" && (
+                          <SiepeRiscoBadge risco={aluno.riscoSiepe} compact />
+                        )}
+                      </div>
                     )}
                   </TableCell>
                   <TableCell>{formatDateLocal(aluno.ultimaFalta)}</TableCell>

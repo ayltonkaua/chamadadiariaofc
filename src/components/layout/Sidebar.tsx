@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ClipboardList,
   Clock3,
+  FileText,
   HandCoins,
   Home,
   LineChart,
@@ -100,7 +101,6 @@ const Sidebar = ({ children }: SidebarProps) => {
       label: "Acadêmico",
       items: [
         { title: "Turmas e chamadas", icon: UserCheck, href: "/dashboard" },
-        { title: "Faltas e atrasos", icon: Search, href: "/consultar-faltas" },
         { title: "Registrar atrasos", icon: Clock3, href: "/registro-atrasos" },
         { title: "Atestados", icon: ClipboardList, href: "/atestados" },
         { title: "Disciplinas", icon: BookOpen, href: "/disciplinas" },
@@ -162,6 +162,12 @@ const Sidebar = ({ children }: SidebarProps) => {
           icon: Shield,
           href: "/gestao-acesso",
           roles: ["admin"],
+        },
+        {
+          title: "Logs e auditoria",
+          icon: FileText,
+          href: "/auditoria",
+          roles: ["admin", "diretor"],
         },
         {
           title: "Perfil da escola",

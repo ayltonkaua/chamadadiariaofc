@@ -25,6 +25,14 @@ const ProtectedRoute = ({ allowedRoles, allowedTypes }: ProtectedRouteProps) => 
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
+    // Bloqueia acesso de escolas ainda pendentes de aprovação ou suspensas
+    if (
+        user.role !== "super_admin" &&
+        (user.escolaStatus === "pendente" || user.escolaStatus === "bloqueado")
+    ) {
+        return <Navigate to="/aguardando-aprovacao" replace />;
+    }
+
     // Force password change for users created with temp passwords
     if (user.mustChangePassword) {
         return <Navigate to="/trocar-senha" replace />;

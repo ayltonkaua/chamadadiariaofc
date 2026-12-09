@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DialogFooter } from "@/components/ui/dialog";
 import { TablesInsert } from "@/integrations/supabase/types";
 import { useAuth } from '@/contexts/AuthContext';
-import { useEscolasCadastradas } from "@/hooks/useEscolasCadastradas";
 
 interface Aluno {
   id: string;
@@ -28,9 +27,7 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
-
-  const { escolas, loading: escolasLoading } = useEscolasCadastradas();
-  const [escolaSelecionada, setEscolaSelecionada] = useState<string>("");
+  const escolaIdUsuario = user?.escola_id || "";
   const [alunos, setAlunos] = useState<Aluno[]>([]);
   const [alunosLoading, setAlunosLoading] = useState(false);
 
@@ -41,9 +38,9 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
     descricao: "",
   });
 
-  // Carregar alunos apenas se NÃO for portal (admin público)
+  // Carregar alunos apenas da própria escola do usuário logado
   useEffect(() => {
-    if (isPortal || !escolaSelecionada) {
+    if (isPortal || !escolaIdUsuario) {
       setAlunos([]);
       if (!isPortal) setFormData(prev => ({ ...prev, aluno_id: '' }));
       return;
@@ -54,7 +51,7 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
       try {
         const { data, error } = await supabase
           .from("alunos").select("id, nome, matricula")
-          .eq("escola_id", escolaSelecionada).order("nome");
+          .eq("escola_id", escolaIdUsuario).order("nome");
         if (error) throw error;
         setAlunos(data || []);
       } catch (error) {
@@ -64,7 +61,7 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
       }
     };
     carregarAlunos();
-  }, [escolaSelecionada, isPortal, toast]);
+  }, [escolaIdUsuario, isPortal, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +69,7 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
 
     // SEGURANÇA: Se for portal, FORÇA o uso do ID do usuário logado
     const alunoParaEnviar = isPortal ? user?.aluno_id : formData.aluno_id;
-    const escolaParaEnviar = isPortal ? user?.escola_id : escolaSelecionada;
+    const escolaParaEnviar = user?.escola_id;
 
     if (!alunoParaEnviar) {
         toast({ title: "Erro de Identificação", description: "Não foi possível identificar o aluno logado. Tente sair e entrar novamente.", variant: "destructive" });
@@ -114,30 +111,17 @@ const JustificarFaltaForm: React.FC<JustificarFaltaFormProps> = ({ onClose, onSu
     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
       {/* Se NÃO for portal, mostra os selects de Escola e Aluno */}
       {!isPortal && (
-        <>
-          <div className="space-y-2">
-            <Label htmlFor="escola">Escola *</Label>
-            <Select onValueChange={(id) => setEscolaSelecionada(id)} value={escolaSelecionada} disabled={escolasLoading}>
-              <SelectTrigger>
-                <SelectValue placeholder={escolasLoading ? "Carregando..." : "Selecione a escola"} />
-              </SelectTrigger>
-              <SelectContent>
-                {escolas.map((escola) => (<SelectItem key={escola.id} value={escola.id}>{escola.nome}</SelectItem>))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="aluno">Aluno *</Label>
-            <Select value={formData.aluno_id} onValueChange={(value) => setFormData({ ...formData, aluno_id: value })} disabled={!escolaSelecionada || alunosLoading || alunos.length === 0}>
-              <SelectTrigger>
-                <SelectValue placeholder={!escolaSelecionada ? "Selecione uma escola" : alunosLoading ? "Carregando..." : "Selecione um aluno"} />
-              </SelectTrigger>
-              <SelectContent>
-                {alunos.map((aluno) => (<SelectItem key={aluno.id} value={aluno.id}>{aluno.nome} - {aluno.matricula}</SelectItem>))}
-              </SelectContent>
-            </Select>
-          </div>
-        </>
+        <div className="space-y-2">
+          <Label htmlFor="aluno">Aluno *</Label>
+          <Select value={formData.aluno_id} onValueChange={(value) => setFormData({ ...formData, aluno_id: value })} disabled={!escolaIdUsuario || alunosLoading || alunos.length === 0}>
+            <SelectTrigger>
+              <SelectValue placeholder={alunosLoading ? "Carregando..." : "Selecione um aluno"} />
+            </SelectTrigger>
+            <SelectContent>
+              {alunos.map((aluno) => (<SelectItem key={aluno.id} value={aluno.id}>{aluno.nome} - {aluno.matricula}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
 
       {/* Campos comuns */}

@@ -16,6 +16,8 @@ import AddEditStudentDialog from "@/components/alunos/AddEditStudentDialog";
 import AlunosTable from "@/components/alunos/AlunosTable";
 import { TurmaStatsCards } from "@/components/alunos/TurmaStatsCards";
 import { ImportarNotasDialog } from "@/components/notas/ImportarNotasDialog";
+import { SiepeImportBoletimModal } from "@/components/siepe/SiepeImportBoletimModal";
+import { SiepeHistoricoPdfModal } from "@/components/siepe/SiepeHistoricoPdfModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEscolaConfig } from "@/contexts/EscolaConfigContext";
 import {
@@ -163,7 +165,17 @@ const GerenciarAlunosPage = () => {
             </div>
 
             {isManager && (
-              <div className="flex w-full gap-2 sm:w-auto">
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                <SiepeImportBoletimModal
+                  turmaId={turmaId}
+                  turmaNome={turmaInfo?.nome}
+                  matriculasLocais={alunos.map(a => a.matricula).filter(Boolean)}
+                  onSuccess={refreshAlunos}
+                />
+                <SiepeHistoricoPdfModal
+                  turmaId={turmaId}
+                  turmaNome={turmaInfo?.nome}
+                />
                 <ImportarNotasDialog />
                 <Button
                   className="h-11 flex-1 justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 sm:flex-none"

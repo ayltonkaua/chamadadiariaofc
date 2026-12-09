@@ -129,3 +129,47 @@ export type {
     SendToGroupPayload,
     SendResult,
 } from './whatsappBot';
+
+
+// SIEPE Integration
+export {
+    siepeClient,
+    SiepeApiError,
+    sincronizarTurmasSiepe,
+    sincronizarBoletimTurmaSiepe,
+    parseDataNascimentoSiepe,
+    calcularMediasPorDisciplina,
+    classificarRiscoSiepe,
+    conciliarAtestadosComMapa,
+    carregarPainelSiepeEscola,
+} from './siepe';
+export type {
+    SiepeRole,
+    SiepeOptionItem,
+    SiepeSessionState,
+    BoletimAlunoListItem,
+    BoletimAlunosResponse,
+    BoletimAluno,
+    BoletimLoteResponse,
+    AsyncJobProgress,
+    TurmaSiepeParaImportar,
+    ImportTurmasSiepeResult,
+    ImportBoletimSiepeResult,
+    DisciplinaMediaResumo,
+    RiscoSiepeNivel,
+    RiscoSiepeResultado,
+    PainelSiepeEscolaData,
+} from './siepe';
+
+
+// Auditoria
+export {
+    auditoriaService,
+    registrarAuditoria,
+    listarAuditoria,
+} from './auditoria';
+export type {
+    AuditLogItem,
+    AuditLogType,
+    RegistrarAuditoriaInput,
+} from './auditoria';

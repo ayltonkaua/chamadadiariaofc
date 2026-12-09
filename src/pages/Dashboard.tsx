@@ -14,6 +14,7 @@ import { InfoCards } from "@/components/dashboard/InfoCards";
 import { TurmasCards } from "@/components/TurmasCards";
 import OfflineManager from "@/components/offline/OfflineManager";
 import { ImportTurmasDialog } from "@/components/turmas/ImportTurmasDialog";
+import { SiepeImportTurmasModal } from "@/components/siepe/SiepeImportTurmasModal";
 import { getSchoolCache } from "@/lib/offlineStorage";
 import { WifiOff, Loader2, RefreshCw, Sunrise, Sun, Moon, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -163,6 +164,7 @@ const Dashboard: React.FC = () => {
 
             <div className="flex items-center gap-2 flex-wrap">
               <OfflineManager />
+              <SiepeImportTurmasModal onSuccess={fetchDashboardData} />
               <ImportTurmasDialog onSuccess={fetchDashboardData} />
             </div>
           </div>

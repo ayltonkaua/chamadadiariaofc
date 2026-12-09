@@ -17,6 +17,12 @@ import {
   getTurmaById,
   getPresencasByTurma
 } from "@/lib/dataProvider";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  calcularMediasPorDisciplina,
+  classificarRiscoSiepe,
+  type RiscoSiepeResultado,
+} from "@/domains/siepe";
 
 export type NivelAtencaoFrequencia = "critico" | "atencao" | "regular" | "sem_dados";
 
@@ -32,6 +38,10 @@ export interface AlunoTurmaResumo {
   faltasConsecutivas: number;
   ultimaFalta: string | null;
   nivelAtencao: NivelAtencaoFrequencia;
+  frequenciaSiepe?: number | null;
+  faltasSiepeFNJ?: number;
+  faltasSiepeFJ?: number;
+  riscoSiepe?: RiscoSiepeResultado;
   turma_id: string;
   nome_responsavel?: string;
   telefone_responsavel?: string;
@@ -128,6 +138,75 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
         statsMap.set(p.aluno_id, current);
       });
 
+      // 4b. Carrega resumo comparativo do SIEPE (best-effort online)
+      const siepeResumoMap = new Map<
+        string,
+        {
+          frequenciaSiepe: number | null;
+          fnj: number;
+          fj: number;
+          notas: Array<{ disciplina_id: string; disciplina_nome: string; valor: number | null }>;
+        }
+      >();
+
+      if (navigator.onLine && alunosData.length > 0) {
+        try {
+          const alunoIds = alunosData.map((a) => a.id);
+          const [{ data: alunosSiepe }, { data: notasSiepe }] = await Promise.all([
+            (supabase as any)
+              .from("alunos")
+              .select("id, percentual_frequencia_siepe")
+              .in("id", alunoIds),
+            (supabase as any)
+              .from("notas")
+              .select("aluno_id, disciplina_id, valor, faltas_justificadas, faltas_nao_justificadas, disciplina:disciplinas(nome)")
+              .in("aluno_id", alunoIds),
+          ]);
+
+          for (const a of (alunosSiepe || []) as Array<{
+            id: string;
+            percentual_frequencia_siepe: number | null;
+          }>) {
+            siepeResumoMap.set(a.id, {
+              frequenciaSiepe:
+                a.percentual_frequencia_siepe !== null &&
+                a.percentual_frequencia_siepe !== undefined
+                  ? Number(a.percentual_frequencia_siepe)
+                  : null,
+              fnj: 0,
+              fj: 0,
+              notas: [],
+            });
+          }
+
+          for (const n of (notasSiepe || []) as Array<{
+            aluno_id: string;
+            disciplina_id: string;
+            valor: number | null;
+            faltas_justificadas: number | null;
+            faltas_nao_justificadas: number | null;
+            disciplina: { nome: string } | null;
+          }>) {
+            const entry = siepeResumoMap.get(n.aluno_id) || {
+              frequenciaSiepe: null,
+              fnj: 0,
+              fj: 0,
+              notas: [],
+            };
+            entry.fnj += Number(n.faltas_nao_justificadas || 0);
+            entry.fj += Number(n.faltas_justificadas || 0);
+            entry.notas.push({
+              disciplina_id: n.disciplina_id,
+              disciplina_nome: n.disciplina?.nome || "Disciplina",
+              valor: n.valor,
+            });
+            siepeResumoMap.set(n.aluno_id, entry);
+          }
+        } catch {
+          // Offline ou colunas ainda não migradas: ignora silenciosamente
+        }
+      }
+
       // 5. Calculate today's stats
       const alunosComFaltaHoje = new Set(
         presencasHojeData
@@ -181,6 +260,12 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
                 ? "atencao"
                 : "regular";
 
+        const siepeResumo = siepeResumoMap.get(aluno.id);
+        const riscoSiepe = classificarRiscoSiepe(
+          siepeResumo?.frequenciaSiepe ?? null,
+          calcularMediasPorDisciplina(siepeResumo?.notas || []),
+        );
+
         return {
           ...aluno,
           faltas: stats.faltas,
@@ -191,6 +276,10 @@ export function useAlunosTurma(turmaId?: string, campos: string[] = ["id", "nome
           faltasConsecutivas,
           ultimaFalta,
           nivelAtencao,
+          frequenciaSiepe: siepeResumo?.frequenciaSiepe ?? null,
+          faltasSiepeFNJ: siepeResumo?.fnj ?? 0,
+          faltasSiepeFJ: siepeResumo?.fj ?? 0,
+          riscoSiepe,
         };
       });
 

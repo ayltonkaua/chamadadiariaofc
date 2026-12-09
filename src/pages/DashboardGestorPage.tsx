@@ -54,6 +54,7 @@ import { ExportButton } from '@/components/dashboard/ExportButton';
 import { FrequenciaPorDisciplinaChart } from '@/components/dashboard/FrequenciaPorDisciplinaChart';
 import { GerenciarAvisosModal } from '@/components/portal/GerenciarAvisosModal';
 import { GerenciarEstagiosModal } from '@/components/portal/GerenciarEstagiosModal';
+import { PainelAnaliticoSiepe } from '@/components/dashboard/PainelAnaliticoSiepe';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
 import { useDashboardGestor } from '@/hooks';
@@ -838,6 +839,9 @@ export default function DashboardGestorPage() {
             </CardContent>
           </Card>
         </section>
+
+        {/* Central Analítica SIEPE × Chamada Diária */}
+        <PainelAnaliticoSiepe />
       </div>
     </main>
   );

@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, ReactNode, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { clearAllOfflineData } from "@/lib/offlineStorage";
+import { registrarAuditoria } from "@/domains/auditoria";
 
 // CORREÇÃO 1: Adicionar 'professor' na lista de tipos permitidos
 type UserType = 'admin' | 'aluno' | 'staff' | 'professor' | 'indefinido';
@@ -10,6 +11,8 @@ interface User {
   username: string;
   email: string;
   escola_id?: string;
+  escolaNome?: string;
+  escolaStatus?: 'ativo' | 'pendente' | 'bloqueado';
   role?: string;
   type: UserType;
   aluno_id?: string;
@@ -76,18 +79,39 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       if (roleData) {
         const userRole = roleData.role;
-        // 2. LÓGICA DE SEPARAÇÃO IMPORTANTE
         const userType: UserType = userRole === 'professor' ? 'professor' : 'staff';
 
-        console.log(`Auth: Papel identificado: ${userRole} -> Tipo: ${userType}`);
+        // Verifica status de aprovação da escola (pendente / ativo / bloqueado)
+        let escolaStatus: 'ativo' | 'pendente' | 'bloqueado' = 'ativo';
+        let escolaNome: string | undefined = undefined;
+
+        if (roleData.escola_id && userRole !== 'super_admin') {
+          const { data: escolaInfo } = await (supabase as any)
+            .from('escola_configuracao')
+            .select('nome, status')
+            .eq('id', roleData.escola_id)
+            .maybeSingle();
+
+          if (escolaInfo) {
+            escolaNome = escolaInfo.nome || undefined;
+            const rawStatus = String(escolaInfo.status || 'ativo').toLowerCase().trim();
+            if (rawStatus === 'pendente' || rawStatus === 'pending') {
+              escolaStatus = 'pendente';
+            } else if (!['ativo', 'ativa', 'aprovado', 'aprovada', 'active', 'approved'].includes(rawStatus)) {
+              escolaStatus = 'bloqueado';
+            }
+          }
+        }
 
         const memberUser: User = {
           id: sessionUser.id,
           username: sessionUser.user_metadata?.username || "",
           email: sessionUser.email || "",
           escola_id: roleData.escola_id,
+          escolaNome,
+          escolaStatus,
           role: userRole,
-          type: userType, // Aqui garantimos que professor não é staff genérico
+          type: userType,
           mustChangePassword: sessionUser.user_metadata?.must_change_password === true,
         };
         setUser(memberUser);
@@ -129,10 +153,31 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return null;
     }
     if (!data.user) return null;
-    return await loadUserSession(data.user);
+    const loaded = await loadUserSession(data.user);
+    if (loaded?.escola_id) {
+      void registrarAuditoria({
+        escolaId: loaded.escola_id,
+        userId: loaded.id,
+        userEmail: loaded.email,
+        type: "auth",
+        action: "Login realizado",
+        details: `Perfil: ${loaded.role || loaded.type}`,
+      });
+    }
+    return loaded;
   };
 
   const logout = async () => {
+    if (user?.escola_id) {
+      void registrarAuditoria({
+        escolaId: user.escola_id,
+        userId: user.id,
+        userEmail: user.email,
+        type: "auth",
+        action: "Logout realizado",
+        details: "Sessão encerrada pelo usuário",
+      });
+    }
     await clearAllOfflineData(); // Clear all IndexedDB data on logout
     await supabase.auth.signOut();
     setUser(null);

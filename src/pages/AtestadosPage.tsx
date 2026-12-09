@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, CheckCircle, XCircle, Pencil, Trash2, Loader2, Inbox, Search, Calendar as CalendarIcon, Eye, FileText } from "lucide-react";
+import { PlusCircle, CheckCircle, XCircle, Pencil, Trash2, Loader2, Inbox, Search, Calendar as CalendarIcon, Eye, FileText, Send } from "lucide-react";
+import { SiepeJustificativaModal, type AtestadoParaSiepe } from "@/components/siepe/SiepeJustificativaModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -47,6 +48,7 @@ const AtestadosPage: React.FC = () => {
   const [showFormDialog, setShowFormDialog] = useState(false);
   const [editingAtestado, setEditingAtestado] = useState<Atestado | null>(null);
   const [viewingAtestado, setViewingAtestado] = useState<Atestado | null>(null);
+  const [siepeAtestado, setSiepeAtestado] = useState<AtestadoParaSiepe | null>(null);
   const [formData, setFormData] = useState({ aluno_id: "", data_inicio: "", data_fim: "", descricao: "" });
 
   const fetchAtestados = useCallback(async () => {
@@ -252,6 +254,24 @@ const AtestadosPage: React.FC = () => {
                     <Button variant="ghost" size="sm" onClick={() => setViewingAtestado(atestado)}>
                       <Eye className="h-4 w-4 mr-1" /> Ver
                     </Button>
+                    {atestado.status === 'aprovado' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 h-8"
+                        onClick={() =>
+                          setSiepeAtestado({
+                            id: atestado.id,
+                            alunoNome: atestado.alunos?.nome || "Aluno",
+                            dataInicio: atestado.data_inicio,
+                            dataFim: atestado.data_fim,
+                            descricao: atestado.descricao || "",
+                          })
+                        }
+                      >
+                        <Send className="h-3.5 w-3.5 mr-1" /> SIEPE
+                      </Button>
+                    )}
                     {atestado.status === 'pendente' ? (
                       <>
                         <Button size="sm" className="bg-green-600 hover:bg-green-700 h-8" onClick={() => handleStatusChange(atestado.id, 'aprovado')}>
@@ -304,6 +324,25 @@ const AtestadosPage: React.FC = () => {
                                 <XCircle className="h-4 w-4" />
                               </Button>
                             </>
+                          )}
+                          {atestado.status === 'aprovado' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Lançar justificativa no SIEPE"
+                              className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                              onClick={() =>
+                                setSiepeAtestado({
+                                  id: atestado.id,
+                                  alunoNome: atestado.alunos?.nome || "Aluno",
+                                  dataInicio: atestado.data_inicio,
+                                  dataFim: atestado.data_fim,
+                                  descricao: atestado.descricao || "",
+                                })
+                              }
+                            >
+                              <Send className="h-4 w-4" />
+                            </Button>
                           )}
                           <Button variant="ghost" size="icon" title="Editar" onClick={() => openEditForm(atestado)}>
                             <Pencil className="h-4 w-4 text-blue-600" />
@@ -425,6 +464,11 @@ const AtestadosPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SiepeJustificativaModal
+        atestado={siepeAtestado}
+        onClose={() => setSiepeAtestado(null)}
+      />
     </div>
   );
 };

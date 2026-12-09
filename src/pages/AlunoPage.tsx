@@ -22,6 +22,16 @@ import { format, parseISO, differenceInYears } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { atestadosService, perfilAlunoService, type Aluno } from '@/domains';
 import { ObservacoesTab, BuscaAtivaTab } from '@/components/perfil';
+import { BoletimAluno } from '@/components/notas/BoletimAluno';
+import { SiepeMapaAlunoModal } from '@/components/siepe/SiepeMapaAlunoModal';
+import { SiepeRiscoBadge } from '@/components/siepe/SiepeRiscoBadge';
+import {
+  buscaAtivaService,
+  calcularMediasPorDisciplina,
+  classificarRiscoSiepe,
+  type DisciplinaMediaResumo,
+} from '@/domains';
+import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
 import AddEditStudentDialog from '@/components/alunos/AddEditStudentDialog';
@@ -49,6 +59,7 @@ export default function AlunoPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { config } = useEscolaConfig();
+  const { toast } = useToast();
   const corPrimaria = config?.cor_primaria || "#6D28D9";
 
   const [aluno, setAluno] = useState<AlunoDetails | null>(null);
@@ -57,6 +68,9 @@ export default function AlunoPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mesSelecionado, setMesSelecionado] = useState<string>('todos');
+  const [siepeFaltasResumo, setSiepeFaltasResumo] = useState<{ fnj: number; fj: number }>({ fnj: 0, fj: 0 });
+  const [mediasDisciplinas, setMediasDisciplinas] = useState<DisciplinaMediaResumo[]>([]);
+  const [abrindoBuscaAtiva, setAbrindoBuscaAtiva] = useState(false);
 
   // Estados para modais
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -91,6 +105,39 @@ export default function AlunoPage() {
         setHistoricoCompleto(historicoData);
         const alunoAtestados = atestadosData.data.filter(a => a.aluno_id === alunoId);
         setAtestados(alunoAtestados as unknown as AtestadoItem[]);
+
+        try {
+          const { data: notasSiepe } = await (supabase as any)
+            .from('notas')
+            .select('disciplina_id, valor, faltas_justificadas, faltas_nao_justificadas, disciplina:disciplinas(nome)')
+            .eq('aluno_id', alunoId);
+          let fnj = 0;
+          let fj = 0;
+          const rows = (notasSiepe || []) as Array<{
+            disciplina_id: string;
+            valor: number | null;
+            faltas_justificadas: number | null;
+            faltas_nao_justificadas: number | null;
+            disciplina: { nome: string } | null;
+          }>;
+          for (const n of rows) {
+            fnj += Number(n.faltas_nao_justificadas || 0);
+            fj += Number(n.faltas_justificadas || 0);
+          }
+          setSiepeFaltasResumo({ fnj, fj });
+          setMediasDisciplinas(
+            calcularMediasPorDisciplina(
+              rows.map((r) => ({
+                disciplina_id: r.disciplina_id,
+                disciplina_nome: r.disciplina?.nome || 'Disciplina',
+                valor: r.valor,
+              })),
+            ),
+          );
+        } catch {
+          setSiepeFaltasResumo({ fnj: 0, fj: 0 });
+          setMediasDisciplinas([]);
+        }
       } catch (err: any) {
         setError("Erro ao carregar dados do aluno.");
         console.error(err);
@@ -155,6 +202,48 @@ export default function AlunoPage() {
     return { total, presentes, faltas, faltasJustificadas, porcentagem };
   }, [historicoFiltrado]);
 
+  const riscoSiepe = useMemo(
+    () =>
+      classificarRiscoSiepe(
+        (aluno as any)?.percentual_frequencia_siepe ?? null,
+        mediasDisciplinas,
+      ),
+    [aluno, mediasDisciplinas],
+  );
+
+  const handleAbrirBuscaAtiva = async () => {
+    if (!aluno || !user?.escola_id || abrindoBuscaAtiva) return;
+    setAbrindoBuscaAtiva(true);
+    try {
+      const nivelBusca =
+        riscoSiepe.nivel === 'critico' ? 'vermelho' : 'amarelo';
+      await buscaAtivaService.ensureCasos(user.escola_id, [
+        {
+          alunoId: aluno.id,
+          score: riscoSiepe.score || 75,
+          nivel: nivelBusca,
+          motivos:
+            riscoSiepe.motivos.length > 0
+              ? riscoSiepe.motivos
+              : [`Risco SIEPE: ${riscoSiepe.label}`],
+        },
+      ]);
+      toast({
+        title: 'Caso registrado na Busca Ativa',
+        description: `O caso de ${aluno.nome} foi pré-preenchido com os indicadores oficiais do SIEPE.`,
+      });
+      navigate('/busca-ativa');
+    } catch {
+      toast({
+        title: 'Erro ao abrir caso',
+        description: 'Não foi possível criar o caso na Busca Ativa agora.',
+        variant: 'destructive',
+      });
+    } finally {
+      setAbrindoBuscaAtiva(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="container mx-auto p-4 md:p-6 space-y-4">
@@ -214,25 +303,39 @@ export default function AlunoPage() {
                 </div>
                 <div>
                   <CardTitle className="text-xl sm:text-2xl">{aluno.nome}</CardTitle>
-                  <CardDescription className="flex items-center gap-2 mt-1">
+                  <div className="text-sm text-muted-foreground flex flex-wrap items-center gap-2 mt-1">
                     <GraduationCap className="h-4 w-4" />
                     <span>{aluno.turmas?.nome || 'Turma não definida'}</span>
                     {aluno.matricula && (
                       <Badge
                         variant="outline"
-                        className="ml-2"
+                        className="ml-1"
                         style={{ borderColor: corPrimaria, color: corPrimaria }}
                       >
                         Matrícula: {aluno.matricula}
                       </Badge>
                     )}
-                  </CardDescription>
+                    {riscoSiepe.nivel !== 'sem_dados' && (
+                      <SiepeRiscoBadge risco={riscoSiepe} />
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Botões Editar e Transferir */}
+              {/* Botões Editar, Transferir e Busca Ativa */}
               {canManage && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {(riscoSiepe.nivel === 'critico' || riscoSiepe.nivel === 'alerta_frequencia') && (
+                    <Button
+                      size="sm"
+                      className="bg-red-600 hover:bg-red-700 text-white"
+                      disabled={abrindoBuscaAtiva}
+                      onClick={() => void handleAbrirBuscaAtiva()}
+                    >
+                      <Phone className="h-4 w-4 mr-1.5" />
+                      {abrindoBuscaAtiva ? 'Abrindo...' : 'Abrir caso na Busca Ativa'}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -342,7 +445,7 @@ export default function AlunoPage() {
               </Select>
             </div>
           </CardHeader>
-          <CardContent className="grid gap-4 grid-cols-2 md:grid-cols-5 pt-4">
+          <CardContent className="grid gap-4 grid-cols-2 md:grid-cols-6 pt-4">
             <div className="flex flex-col items-center p-3 bg-gray-50 rounded-lg text-center">
               <span className="text-2xl font-bold">{stats.total}</span>
               <span className="text-xs text-gray-500">Chamadas</span>
@@ -363,17 +466,35 @@ export default function AlunoPage() {
               <span className={`text-2xl font-bold ${stats.porcentagem >= 75 ? 'text-green-600' : 'text-red-600'}`}>
                 {stats.porcentagem}%
               </span>
-              <span className="text-xs text-gray-500">Frequência</span>
+              <span className="text-xs text-gray-500">Chamada Diária</span>
+            </div>
+            <div className="flex flex-col items-center p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-center">
+              <span className="text-2xl font-bold text-indigo-700">
+                {(aluno as any).percentual_frequencia_siepe !== null &&
+                (aluno as any).percentual_frequencia_siepe !== undefined
+                  ? `${Number((aluno as any).percentual_frequencia_siepe).toFixed(1)}%`
+                  : '—'}
+              </span>
+              <span className="text-xs text-indigo-700 font-medium">SIEPE</span>
+              {(siepeFaltasResumo.fnj > 0 || siepeFaltasResumo.fj > 0) && (
+                <span className="text-[10px] text-indigo-600 mt-0.5">
+                  {siepeFaltasResumo.fnj} FNJ · {siepeFaltasResumo.fj} FJ
+                </span>
+              )}
             </div>
           </CardContent>
         </Card>
 
         {/* Tabs */}
         <Tabs defaultValue="frequencia" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 h-auto">
             <TabsTrigger value="frequencia" className="text-xs sm:text-sm">
               <CheckCircle2 className="h-4 w-4 mr-1 hidden sm:inline" />
               Frequência
+            </TabsTrigger>
+            <TabsTrigger value="boletim" className="text-xs sm:text-sm">
+              <GraduationCap className="h-4 w-4 mr-1 hidden sm:inline" />
+              Boletim
             </TabsTrigger>
             <TabsTrigger value="dados-sociais" className="text-xs sm:text-sm">
               <Briefcase className="h-4 w-4 mr-1 hidden sm:inline" />
@@ -392,6 +513,36 @@ export default function AlunoPage() {
               Busca Ativa
             </TabsTrigger>
           </TabsList>
+
+          {/* Tab: Boletim (SIEPE) */}
+          <TabsContent value="boletim">
+            <Card>
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+                    <GraduationCap className="h-5 w-5 text-indigo-600" />
+                    Boletim Escolar (SIEPE)
+                  </CardTitle>
+                  <CardDescription>
+                    Notas por trimestre e faltas consolidadas importadas do portal SIEPE.
+                  </CardDescription>
+                </div>
+                {canManage && (
+                  <SiepeMapaAlunoModal
+                    alunoId={aluno.id}
+                    alunoNome={aluno.nome}
+                    matricula={aluno.matricula}
+                    siepeIdAlunoMatricula={(aluno as any).siepe_id_aluno_matricula}
+                    atestadosAprovados={atestados}
+                    mediasDisciplinas={mediasDisciplinas}
+                  />
+                )}
+              </CardHeader>
+              <CardContent>
+                <BoletimAluno alunoId={aluno.id} />
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Tab: Frequência */}
           <TabsContent value="frequencia">
