@@ -136,13 +136,13 @@ export default function BotSecretariaSuport() {
         }
     };
 
-    // ── Real-time ──
+    // ── Real-time (sem polling agressivo de 5s brigando com Realtime) ──
     useEffect(() => {
+        if (!escolaId) return;
         loadTickets();
-        const intervalId = setInterval(loadTickets, 5000);
 
         const channel = supabase
-            .channel('atendimentos-crm')
+            .channel(`atendimentos-crm-${escolaId}`)
             .on('postgres_changes', {
                 event: '*',
                 schema: 'public',
@@ -150,7 +150,11 @@ export default function BotSecretariaSuport() {
                 filter: `escola_id=eq.${escolaId}`
             }, (payload) => {
                 if (payload.eventType === 'INSERT') {
-                    setTickets(prev => [payload.new as WhatsAppAtendimento, ...prev]);
+                    setTickets(prev => {
+                        const incoming = payload.new as WhatsAppAtendimento;
+                        if (prev.some(t => t.id === incoming.id)) return prev;
+                        return [incoming, ...prev];
+                    });
                 } else if (payload.eventType === 'UPDATE') {
                     setTickets(prev => prev.map(t => 
                         t.id === (payload.new as any).id ? { ...t, ...(payload.new as WhatsAppAtendimento) } : t
@@ -163,17 +167,19 @@ export default function BotSecretariaSuport() {
             .subscribe();
 
         return () => { 
-            clearInterval(intervalId);
             supabase.removeChannel(channel); 
         };
     }, [escolaId]);
 
-    // ── Auto-scroll ──
+    const selectedTicket = tickets.find(t => t.id === selectedTicketId);
+    const selectedRespostasLen = selectedTicket?.respostas?.length || 0;
+
+    // ── Auto-scroll inteligente: só rola ao trocar de conversa ou chegar nova mensagem nela ──
     useEffect(() => {
         if (chatEndRef.current) {
             chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
         }
-    }, [tickets, selectedTicketId]);
+    }, [selectedTicketId, selectedRespostasLen]);
 
     // ── Load contact info when ticket is selected ──
     useEffect(() => {
@@ -220,8 +226,6 @@ export default function BotSecretariaSuport() {
         });
     }, [tickets, statusFilter, searchQuery]);
 
-    const selectedTicket = tickets.find(t => t.id === selectedTicketId);
-
     // ── Counters ──
     const counts = useMemo(() => ({
         aberto: tickets.filter(t => t.status === 'ABERTO').length,
@@ -235,20 +239,20 @@ export default function BotSecretariaSuport() {
     const handleReply = async () => {
         if (!replyText.trim() || sending || !selectedTicket) return;
         const nameToUse = attendantName.trim() || userName;
+        const textoLimpo = replyText.trim();
+        const mensagemFinal = `*${nameToUse}:* ${textoLimpo}`;
+        const optimisticTimestamp = new Date().toISOString();
         setSending(true);
         try {
-            const mensagemFinal = `*${nameToUse}:* ${replyText.trim()}`;
-            
-            // Optimistic update
             const novaResposta = {
                 remetente: 'secretaria' as const,
-                mensagem: mensagemFinal,
+                mensagem: textoLimpo,
                 atendente: nameToUse,
-                timestamp: new Date().toISOString()
+                timestamp: optimisticTimestamp
             };
             setTickets(prev => prev.map(t => {
                 if (t.id === selectedTicket.id) {
-                    return { ...t, respostas: [...(t.respostas || []), novaResposta] };
+                    return { ...t, status: 'EM_ATENDIMENTO', respostas: [...(t.respostas || []), novaResposta] };
                 }
                 return t;
             }));
@@ -258,6 +262,16 @@ export default function BotSecretariaSuport() {
             );
             setReplyText('');
         } catch (err: any) {
+            // Rollback da mensagem otimista se o envio falhar
+            setTickets(prev => prev.map(t => {
+                if (t.id === selectedTicket.id) {
+                    return {
+                        ...t,
+                        respostas: (t.respostas || []).filter(r => r.timestamp !== optimisticTimestamp),
+                    };
+                }
+                return t;
+            }));
             toast.error('Erro ao enviar: ' + err.message);
         } finally {
             setSending(false);

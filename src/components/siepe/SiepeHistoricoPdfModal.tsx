@@ -73,7 +73,7 @@ export function SiepeHistoricoPdfModal({
 }: SiepeHistoricoPdfModalProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { session, loggingIn, login, logout, clearLocalSession } =
+  const { session, isConnected, loggingIn, login, logout, clearLocalSession, isSharedSession } =
     useSiepeSession("operador");
 
   const [internalOpen, setInternalOpen] = useState(false);
@@ -126,11 +126,30 @@ export function SiepeHistoricoPdfModal({
       .catch(() => {});
   }, [open, turmaId, user?.escola_id]);
 
+  // Se já existe sessão SIEPE ativa na aba, pula a tela de login ao abrir
+  useEffect(() => {
+    if (!open || !isConnected || step !== "auth" || !session?.token) return;
+    if (
+      turmaLink?.siepe_turma_id &&
+      turmaLink?.siepe_curso_id &&
+      turmaLink?.siepe_serie_id
+    ) {
+      setStep("select");
+    } else {
+      setStep("select");
+      if (cursos.length === 0) {
+        void carregarCursos(session.token, ano);
+      }
+    }
+  }, [open, isConnected, step, session?.token, turmaLink, ano]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleOpenChange = async (nextOpen: boolean) => {
     if (!nextOpen) {
       abortRef.current?.abort();
-      await logout();
-      setStep("auth");
+      if (!isSharedSession) {
+        await logout();
+      }
+      setStep(isConnected ? "select" : "auth");
       setAuthError(null);
       setErrorMsg(null);
       setCursos([]);
@@ -223,7 +242,9 @@ export function SiepeHistoricoPdfModal({
       }
     } finally {
       abortRef.current = null;
-      await logout();
+      if (!isSharedSession) {
+        await logout();
+      }
     }
   };
 

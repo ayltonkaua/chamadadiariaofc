@@ -54,7 +54,6 @@ import { ExportButton } from '@/components/dashboard/ExportButton';
 import { FrequenciaPorDisciplinaChart } from '@/components/dashboard/FrequenciaPorDisciplinaChart';
 import { GerenciarAvisosModal } from '@/components/portal/GerenciarAvisosModal';
 import { GerenciarEstagiosModal } from '@/components/portal/GerenciarEstagiosModal';
-import { PainelAnaliticoSiepe } from '@/components/dashboard/PainelAnaliticoSiepe';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
 import { useDashboardGestor } from '@/hooks';
@@ -840,8 +839,26 @@ export default function DashboardGestorPage() {
           </Card>
         </section>
 
-        {/* Central Analítica SIEPE × Chamada Diária */}
-        <PainelAnaliticoSiepe />
+        {/* Atalho para a Central SIEPE (rota dedicada para carregamento rápido) */}
+        <Card className="border-indigo-200 bg-indigo-50/50 shadow-none">
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
+            <div>
+              <p className="text-sm font-semibold text-indigo-950">
+                Central Analítica SIEPE × Chamada Diária
+              </p>
+              <p className="text-xs text-indigo-900/75">
+                Acesse o painel dedicado para acompanhar frequência oficial SIEPE, boletins, conciliação de atestados e sincronizações.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+              onClick={() => navigate('/gestor/siepe')}
+            >
+              Abrir Central SIEPE <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

@@ -82,6 +82,7 @@ export async function sincronizarBoletimTurmaSiepe(params: {
     alunosNaoEncontrados: [],
     disciplinasCriadas: [],
     notasSalvas: 0,
+    conflitosTurma: [],
     erros: [],
   };
 
@@ -178,7 +179,7 @@ export async function sincronizarBoletimTurmaSiepe(params: {
     }
   }
 
-  // 3. Carrega alunos da escola por matrícula (7 dígitos) e também todos da turma (fallback por nome)
+  // 3. Carrega alunos da turma alvo (prioridade estrita) e da escola (para detectar conflitos de turma)
   const matriculas = boletimLote.alunos
     .map((a) => String(a.matricula || "").trim())
     .filter(Boolean);
@@ -186,16 +187,16 @@ export async function sincronizarBoletimTurmaSiepe(params: {
   const [{ data: alunosByMat, error: alunosErr }, turmaAlunosRes] = await Promise.all([
     supabase
       .from("alunos")
-      .select("id, matricula, nome")
+      .select("id, matricula, nome, turma_id, turmas:turma_id(nome)")
       .eq("escola_id", escolaId)
       .in("matricula", matriculas),
     turmaId
       ? supabase
           .from("alunos")
-          .select("id, matricula, nome")
+          .select("id, matricula, nome, turma_id")
           .eq("escola_id", escolaId)
           .eq("turma_id", turmaId)
-      : Promise.resolve({ data: [] as Array<{ id: string; matricula: string; nome: string }> }),
+      : Promise.resolve({ data: [] as Array<{ id: string; matricula: string; nome: string; turma_id: string }> }),
   ]);
 
   if (alunosErr) {
@@ -206,15 +207,10 @@ export async function sincronizarBoletimTurmaSiepe(params: {
   const alunoIdPorMatricula = new Map<string, string>();
   const alunoIdPorMatSemZero = new Map<string, string>();
   const alunoIdPorNomeTurma = new Map<string, string>();
+  const outroTurmaPorMatricula = new Map<string, { id: string; turmaNome: string }>();
 
-  for (const a of alunosByMat || []) {
-    const mat = String(a.matricula || "").trim();
-    if (mat) {
-      alunoIdPorMatricula.set(mat, a.id);
-      alunoIdPorMatSemZero.set(mat.replace(/^0+/, ""), a.id);
-    }
-  }
-
+  // Quando há `turmaId`, prioriza estritamente os alunos pertencentes à turma sincronizada
+  // para impedir vazamento de notas/frequência para outras turmas (ex.: Módulo III).
   for (const a of turmaAlunosRes.data || []) {
     const mat = String(a.matricula || "").trim();
     if (mat) {
@@ -224,6 +220,30 @@ export async function sincronizarBoletimTurmaSiepe(params: {
     const nomeNorm = normalizarNome(a.nome);
     if (nomeNorm) {
       alunoIdPorNomeTurma.set(nomeNorm, a.id);
+    }
+  }
+
+  for (const a of (alunosByMat || []) as Array<{
+    id: string;
+    matricula: string;
+    nome: string;
+    turma_id: string;
+    turmas?: { nome?: string } | Array<{ nome?: string }> | null;
+  }>) {
+    const mat = String(a.matricula || "").trim();
+    if (!mat) continue;
+
+    if (!turmaId || a.turma_id === turmaId) {
+      if (!alunoIdPorMatricula.has(mat)) {
+        alunoIdPorMatricula.set(mat, a.id);
+        alunoIdPorMatSemZero.set(mat.replace(/^0+/, ""), a.id);
+      }
+    } else {
+      const tObj = Array.isArray(a.turmas) ? a.turmas[0] : a.turmas;
+      outroTurmaPorMatricula.set(mat, {
+        id: a.id,
+        turmaNome: tObj?.nome || "Outra turma",
+      });
     }
   }
 
@@ -241,7 +261,19 @@ export async function sincronizarBoletimTurmaSiepe(params: {
       alunoIdPorNomeTurma.get(normalizarNome(alunoSiepe.nome));
 
     if (!alunoId) {
-      result.alunosNaoEncontrados.push(`${alunoSiepe.nome} (${matricula})`);
+      const conflito = outroTurmaPorMatricula.get(matricula);
+      if (conflito) {
+        result.conflitosTurma?.push({
+          nome: alunoSiepe.nome,
+          matricula,
+          turmaAtualNome: conflito.turmaNome,
+        });
+        result.erros.push(
+          `Conflito de turma: ${alunoSiepe.nome} (mat. ${matricula}) está na turma "${conflito.turmaNome}" no Chamada Diária e não foi sobrescrito.`,
+        );
+      } else {
+        result.alunosNaoEncontrados.push(`${alunoSiepe.nome} (${matricula})`);
+      }
       continue;
     }
 

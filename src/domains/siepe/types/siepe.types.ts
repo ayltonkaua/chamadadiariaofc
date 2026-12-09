@@ -171,12 +171,20 @@ export interface TurmaSiepeParaImportar {
   alunos: BoletimAlunoListItem[];
 }
 
+export interface ConflitoTurmaSiepeItem {
+  nome: string;
+  matricula: string;
+  turmaAtualNome: string;
+  turmaDestinoNome?: string;
+}
+
 export interface ImportTurmasSiepeResult {
   turmasCriadas: number;
   turmasAtualizadas: number;
   alunosInseridos: number;
   alunosAtualizados: number;
   alunosIgnorados: number;
+  conflitosTurma?: ConflitoTurmaSiepeItem[];
   erros: string[];
 }
 
@@ -185,6 +193,7 @@ export interface ImportBoletimSiepeResult {
   alunosNaoEncontrados: string[];
   disciplinasCriadas: string[];
   notasSalvas: number;
+  conflitosTurma?: ConflitoTurmaSiepeItem[];
   erros: string[];
 }
 

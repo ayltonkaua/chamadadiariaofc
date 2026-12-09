@@ -34,6 +34,7 @@ interface SiepeSessionContextValue {
     role?: SiepeRole,
   ) => Promise<SiepeSessionState>;
   logout: () => Promise<void>;
+  renewSession: () => Promise<string | null>;
   clearLocalSession: () => void;
 }
 
@@ -126,6 +127,27 @@ export function SiepeSessionProvider({
     }
   }, []);
 
+  const renewSession = useCallback(async (): Promise<string | null> => {
+    const current = sessionRef.current;
+    if (!current?.token) return null;
+    try {
+      const res = await siepeClient.renewSession(current.token);
+      const nextExpiresAt =
+        res?.expires_in && res.expires_in > 0
+          ? Date.now() + res.expires_in * 1000
+          : Date.now() + 10 * 60 * 1000;
+      const updated: SiepeSessionState = {
+        ...current,
+        expiresAt: nextExpiresAt,
+      };
+      sessionRef.current = updated;
+      setSession(updated);
+      return updated.token;
+    } catch {
+      return current.token;
+    }
+  }, []);
+
   const clearLocalSession = useCallback(() => {
     sessionRef.current = null;
     setSession(null);
@@ -138,9 +160,10 @@ export function SiepeSessionProvider({
       loggingIn,
       login,
       logout,
+      renewSession,
       clearLocalSession,
     }),
-    [session, loggingIn, login, logout, clearLocalSession],
+    [session, loggingIn, login, logout, renewSession, clearLocalSession],
   );
 
   return (

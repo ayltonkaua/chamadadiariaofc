@@ -74,7 +74,7 @@ function norm(texto: string): string {
 export function SiepeImportTurmasModal({ onSuccess }: SiepeImportTurmasModalProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { session, loggingIn, login, logout, clearLocalSession } =
+  const { session, isConnected, loggingIn, login, logout, clearLocalSession, isSharedSession } =
     useSiepeSession("operador");
 
   const [open, setOpen] = useState(false);
@@ -159,7 +159,7 @@ export function SiepeImportTurmasModal({ onSuccess }: SiepeImportTurmasModalProp
   }, [open, user?.escola_id]);
 
   const resetState = () => {
-    setStep("auth");
+    setStep(isConnected ? "select" : "auth");
     setAuthError(null);
     setErrorMsg(null);
     setCursos([]);
@@ -175,10 +175,22 @@ export function SiepeImportTurmasModal({ onSuccess }: SiepeImportTurmasModalProp
     setResultado(null);
   };
 
+  // Se já existe sessão SIEPE ativa na aba, pula a tela de login e carrega cursos!
+  useEffect(() => {
+    if (open && isConnected && step === "auth" && session?.token) {
+      setStep("select");
+      if (cursos.length === 0) {
+        void carregarCursos(session.token, ano);
+      }
+    }
+  }, [open, isConnected, step, session?.token, ano]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleOpenChange = async (nextOpen: boolean) => {
     if (!nextOpen) {
       if (step === "importing") return;
-      await logout();
+      if (!isSharedSession) {
+        await logout();
+      }
       resetState();
     }
     setOpen(nextOpen);
@@ -362,7 +374,9 @@ export function SiepeImportTurmasModal({ onSuccess }: SiepeImportTurmasModalProp
         setStep("select");
       }
     } finally {
-      await logout();
+      if (!isSharedSession) {
+        await logout();
+      }
     }
   };
 

@@ -16,3 +16,11 @@ export {
   conciliarAtestadosComMapa,
   carregarPainelSiepeEscola,
 } from "./services/siepeAnalytics.service";
+export {
+  carregarTurmasParaSyncLote,
+  sincronizarTurmasEmLoteSiepe,
+  type TurmaParaSyncLote,
+  type ProgressoTurmaLote,
+  type ResultadoSyncLote,
+  type StatusItemLote,
+} from "./services/siepeLoteSync.service";

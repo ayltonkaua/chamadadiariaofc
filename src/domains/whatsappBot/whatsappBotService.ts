@@ -26,6 +26,7 @@ import type {
     AiMessageRequest,
     AiMessageResponse,
     AutomationQueueStatus,
+    WhatsAppCustomAutomation,
 } from './types';
 
 // Bot API base URL — configure this to your Render deployment
@@ -45,6 +46,8 @@ async function botFetch<T>(
     options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
     const url = `${BOT_API_URL}${path}`;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
 
     const response = await fetch(url, {
         ...options,
@@ -52,6 +55,7 @@ async function botFetch<T>(
             'Content-Type': 'application/json',
             'x-api-key': BOT_API_KEY,
             'x-escola-id': escolaId,
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             ...(options.headers || {}),
         },
     });
@@ -134,44 +138,48 @@ export const whatsappBotService = {
      * Get all turmas for the escola with student counts
      */
     async getTurmas(escolaId: string): Promise<Turma[]> {
-        // Get turmas
-        const { data: turmas, error: turmaError } = await supabase
-            .from('turmas')
-            .select('id, nome, turno')
-            .eq('escola_id', escolaId)
-            .order('nome');
+        const [{ data: turmas, error: turmaError }, { data: alunos, error: alunosError }] = await Promise.all([
+            supabase
+                .from('turmas')
+                .select('id, nome, turno')
+                .eq('escola_id', escolaId)
+                .order('nome'),
+            supabase
+                .from('alunos')
+                .select('turma_id, telefone_responsavel, telefone_responsavel_2, situacao')
+                .eq('escola_id', escolaId),
+        ]);
 
         if (turmaError) throw turmaError;
+        if (alunosError) throw alunosError;
         if (!turmas || turmas.length === 0) return [];
 
-        // For each turma, count total students and students with phone
-        const result: Turma[] = [];
-        for (const turma of turmas) {
-            const { count: totalAlunos } = await supabase
-                .from('alunos')
-                .select('id', { count: 'exact', head: true })
-                .eq('turma_id', turma.id)
-                .eq('escola_id', escolaId)
-                .eq('situacao', 'ativo');
+        const statsByTurma = new Map<string, { total: number; comTel: number }>();
+        for (const a of (alunos || []) as Array<{
+            turma_id: string;
+            telefone_responsavel: string | null;
+            telefone_responsavel_2?: string | null;
+            situacao: string | null;
+        }>) {
+            if (a.situacao && a.situacao !== 'ativo') continue;
+            const entry = statsByTurma.get(a.turma_id) || { total: 0, comTel: 0 };
+            entry.total++;
+            if (a.telefone_responsavel || a.telefone_responsavel_2) {
+                entry.comTel++;
+            }
+            statsByTurma.set(a.turma_id, entry);
+        }
 
-            const { count: comTelefone } = await supabase
-                .from('alunos')
-                .select('id', { count: 'exact', head: true })
-                .eq('turma_id', turma.id)
-                .eq('escola_id', escolaId)
-                .eq('situacao', 'ativo')
-                .not('telefone_responsavel', 'is', null);
-
-            result.push({
+        return turmas.map((turma) => {
+            const st = statsByTurma.get(turma.id) || { total: 0, comTel: 0 };
+            return {
                 id: turma.id,
                 nome: turma.nome,
                 turno: turma.turno || '',
-                alunos_count: totalAlunos || 0,
-                alunos_com_telefone: comTelefone || 0,
-            });
-        }
-
-        return result;
+                alunos_count: st.total,
+                alunos_com_telefone: st.comTel,
+            };
+        });
     },
 
     /**
@@ -468,35 +476,41 @@ RESPONDA EXATAMENTE neste formato, sem texto extra antes ou depois:
      * Reply to an atendimento ticket — sends WA message and appends to respostas JSONB
      */
     async replyAtendimento(escolaId: string, ticketId: string, telefone: string, mensagem: string, atendenteName?: string): Promise<void> {
-        // Send WhatsApp message via bot-api
         await botFetch('/sendManual', escolaId, {
             method: 'POST',
             body: JSON.stringify({ telefone, mensagem }),
         });
 
-        // Append reply to the ticket's respostas array
-        const { data: ticket } = await db
-            .from('whatsapp_atendimentos')
-            .select('respostas')
-            .eq('id', ticketId)
-            .single();
-
-        const respostas = ticket?.respostas || [];
-        respostas.push({
+        const novaResposta = {
             remetente: 'secretaria',
-            mensagem: mensagem.replace(/^\*[^:]+:\*\s*/, ''), // Remove prefix "*Nome:* " for storage
+            mensagem: mensagem.replace(/^\*[^:]+:\*\s*/, ''),
             atendente: atendenteName || 'Secretaria',
             timestamp: new Date().toISOString(),
+        };
+
+        const { error: rpcError } = await db.rpc('append_atendimento_resposta', {
+            p_ticket_id: ticketId,
+            p_resposta: novaResposta,
+            p_novo_status: 'EM_ATENDIMENTO',
         });
 
-        await db
-            .from('whatsapp_atendimentos')
-            .update({ 
-                respostas, 
-                status: 'EM_ATENDIMENTO',
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', ticketId);
+        if (rpcError) {
+            const { data: ticket } = await db
+                .from('whatsapp_atendimentos')
+                .select('respostas')
+                .eq('id', ticketId)
+                .single();
+            const respostas = [...(ticket?.respostas || []), novaResposta];
+            const { error: updErr } = await db
+                .from('whatsapp_atendimentos')
+                .update({
+                    respostas,
+                    status: 'EM_ATENDIMENTO',
+                    updated_at: new Date().toISOString(),
+                })
+                .eq('id', ticketId);
+            if (updErr) throw updErr;
+        }
     },
 
     /**
@@ -529,7 +543,7 @@ RESPONDA EXATAMENTE neste formato, sem texto extra antes ou depois:
         // Fetch students linked to this phone
         const { data: students } = await db
             .from('alunos')
-            .select('id, nome, matricula, situacao, turma_id')
+            .select('id, nome, matricula, situacao, turma_id, nome_responsavel')
             .eq('escola_id', escolaId)
             .eq('situacao', 'ativo')
             .or(`telefone_responsavel.in.(${phoneCom9},${phoneSem9}),telefone_responsavel_2.in.(${phoneCom9},${phoneSem9})`);
@@ -579,6 +593,64 @@ RESPONDA EXATAMENTE neste formato, sem texto extra antes ou depois:
             tickets_anteriores: count || 0,
             primeiro_contato: firstTicket?.[0]?.created_at || null,
         };
+    },
+
+    // =====================
+    // Custom Automations (User-defined)
+    // =====================
+
+    async getCustomAutomations(escolaId: string): Promise<WhatsAppCustomAutomation[]> {
+        const { data, error } = await db
+            .from('whatsapp_automacoes_custom')
+            .select('*')
+            .eq('escola_id', escolaId)
+            .order('created_at', { ascending: false });
+        if (error) throw error;
+        return (data || []) as WhatsAppCustomAutomation[];
+    },
+
+    async createCustomAutomation(
+        escolaId: string,
+        payload: Omit<WhatsAppCustomAutomation, 'id' | 'escola_id' | 'ultimo_disparo' | 'created_at' | 'updated_at'>
+    ): Promise<WhatsAppCustomAutomation> {
+        const { data, error } = await db
+            .from('whatsapp_automacoes_custom')
+            .insert({ ...payload, escola_id: escolaId })
+            .select()
+            .single();
+        if (error) throw error;
+        return data as WhatsAppCustomAutomation;
+    },
+
+    async updateCustomAutomation(
+        id: string,
+        payload: Partial<Omit<WhatsAppCustomAutomation, 'id' | 'escola_id' | 'created_at'>>
+    ): Promise<WhatsAppCustomAutomation> {
+        const { data, error } = await db
+            .from('whatsapp_automacoes_custom')
+            .update({ ...payload, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .select()
+            .single();
+        if (error) throw error;
+        return data as WhatsAppCustomAutomation;
+    },
+
+    async deleteCustomAutomation(id: string): Promise<void> {
+        const { error } = await db
+            .from('whatsapp_automacoes_custom')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+    },
+
+    async runCustomAutomationNow(escolaId: string, automationId: string): Promise<{ sent: number; failed: number; message?: string }> {
+        const response = await botFetch<{ sent: number; failed: number; message?: string }>(
+            `/custom-automations/${automationId}/run`,
+            escolaId,
+            { method: 'POST' }
+        );
+        return response.data || (response as unknown as { sent: number; failed: number; message?: string });
     },
 };
 

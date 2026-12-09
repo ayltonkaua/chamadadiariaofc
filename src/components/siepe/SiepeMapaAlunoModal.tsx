@@ -196,6 +196,21 @@ export function SiepeMapaAlunoModal({
       setStep("loading");
       setErrorMsg(null);
       try {
+        // 1. Tenta tabela dedicada `siepe_mapas_alunos` (mais leve e rápida)
+        const { data: mapaRow } = await (supabase as any)
+          .from("siepe_mapas_alunos")
+          .select("mapa_json, updated_at")
+          .eq("aluno_id", alunoId)
+          .maybeSingle();
+
+        if (!cancelled && mapaRow?.mapa_json) {
+          setMapaData(mapaRow.mapa_json as SiepeMapaData);
+          setCacheSyncEm(mapaRow.updated_at || null);
+          setStep("view");
+          return;
+        }
+
+        // 2. Fallback legado: coluna `siepe_mapa_cache` em `alunos`
         const { data } = await (supabase as any)
           .from("alunos")
           .select("siepe_mapa_cache, siepe_mapa_sync_em")
@@ -209,7 +224,7 @@ export function SiepeMapaAlunoModal({
           return;
         }
       } catch {
-        // Sem coluna de cache ainda: segue fluxo ao vivo
+        // Sem cache disponível: segue fluxo ao vivo
       }
 
       if (cancelled) return;

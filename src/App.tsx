@@ -38,6 +38,7 @@ import ArquivosListPage from "@/pages/ArquivosListPage";
 import ForcePasswordChangePage from "@/pages/ForcePasswordChangePage";
 import PendingApprovalPage from "@/pages/PendingApprovalPage";
 import AuditoriaPage from "@/pages/AuditoriaPage";
+import CentralSiepePage from "@/pages/CentralSiepePage";
 import MapaAlunosPage from "@/pages/MapaAlunosPage";
 import {
   EvasaoPage,
@@ -199,6 +200,7 @@ const App = () => {
                     <Route element={<ProtectedRoute allowedRoles={['admin', 'diretor', 'coordenador', 'secretario', 'super_admin']} />}>
                       <Route element={<Layout><Outlet /></Layout>}>
                         <Route path="/gestor/dashboard" element={<LazyDashboardGestorPage />} />
+                        <Route path="/gestor/siepe" element={<CentralSiepePage />} />
                         <Route path="/relatorios" element={<LazyRelatoriosPage />} />
                         <Route path="/gestao-acesso" element={<LazyGerenciarAcessoPage />} />
                         <Route path="/notificacoes" element={<NotificacoesPage />} />

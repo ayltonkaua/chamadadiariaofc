@@ -1,25 +1,25 @@
 /**
  * Bot API Server
- * 
+ *
  * Express server with:
- * - API Key authentication
+ * - API Key + Supabase JWT authentication
  * - escola_id validation middleware
  * - Rate limiting
- * - Multi-tenant WhatsApp routes
+ * - Multi-tenant WhatsApp routes & Custom Automations
  */
 
 require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
-const { validateEscola } = require('./supabase');
+const { supabase, validateEscola } = require('./supabase');
 const { initCronJobs } = require('./cron');
-const { startQueueSystem, stopQueueSystem } = require('./queue');
 const { autoStartSessions } = require('./whatsapp');
 
 const manualRoutes = require('./routes/manual');
 const alertRoutes = require('./routes/alerts');
 const automationQueueRoutes = require('./routes/automationQueue');
+const { router: customAutomationsRoutes } = require('./routes/customAutomations');
 
 const app = express();
 const PORT = process.env.PORT || 3002;
@@ -36,13 +36,9 @@ if (!API_KEY) {
 
 app.use(cors({
     origin: (origin, callback) => {
-        // Allow localhost
         if (!origin || origin.includes('localhost')) return callback(null, true);
-        // Allow Vercel
         if (origin.includes('vercel.app')) return callback(null, true);
-        // Allow custom domain
         if (origin.includes('chamadadiaria.com.br')) return callback(null, true);
-        // Allow Render
         if (origin.includes('onrender.com')) return callback(null, true);
         callback(null, false);
     },
@@ -66,19 +62,14 @@ app.use((req, res, next) => {
 // =====================
 
 const rateLimits = {};
-const RATE_LIMIT_WINDOW = 60000; // 1 minute
-const RATE_LIMIT_MAX = 30; // max requests per window
+const RATE_LIMIT_WINDOW = 60000;
+const RATE_LIMIT_MAX = 60;
 
 function rateLimitMiddleware(req, res, next) {
     const key = req.headers['x-escola-id'] || req.ip;
     const now = Date.now();
 
-    if (!rateLimits[key]) {
-        rateLimits[key] = { count: 1, windowStart: now };
-        return next();
-    }
-
-    if (now - rateLimits[key].windowStart > RATE_LIMIT_WINDOW) {
+    if (!rateLimits[key] || now - rateLimits[key].windowStart > RATE_LIMIT_WINDOW) {
         rateLimits[key] = { count: 1, windowStart: now };
         return next();
     }
@@ -94,7 +85,6 @@ function rateLimitMiddleware(req, res, next) {
     next();
 }
 
-// Cleanup stale rate limit entries every 5 minutes to prevent memory leak
 setInterval(() => {
     const now = Date.now();
     for (const key of Object.keys(rateLimits)) {
@@ -122,7 +112,7 @@ function apiKeyMiddleware(req, res, next) {
 }
 
 // =====================
-// Escola ID Middleware
+// Escola ID + JWT Middleware
 // =====================
 
 async function escolaIdMiddleware(req, res, next) {
@@ -135,7 +125,6 @@ async function escolaIdMiddleware(req, res, next) {
         });
     }
 
-    // Validate escola exists and is active
     const validation = await validateEscola(escolaId);
     if (!validation.valid) {
         return res.status(403).json({
@@ -144,7 +133,35 @@ async function escolaIdMiddleware(req, res, next) {
         });
     }
 
-    // Attach escola_id to request
+    // Valida JWT do usuário quando enviado pelo frontend (garante que pertence à escola com perfil de gestão)
+    const authHeader = req.headers['authorization'];
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+        const jwt = authHeader.slice(7).trim();
+        const { data: userRes, error: userErr } = await supabase.auth.getUser(jwt);
+        if (userErr || !userRes?.user) {
+            return res.status(401).json({
+                success: false,
+                error: 'Sessão Supabase inválida ou expirada',
+            });
+        }
+        const { data: roleRows } = await supabase
+            .from('user_roles')
+            .select('role, escola_id')
+            .eq('user_id', userRes.user.id);
+        const allowed = (roleRows || []).some(
+            (r) =>
+                r.role === 'super_admin' ||
+                (r.escola_id === escolaId &&
+                    ['admin', 'diretor', 'coordenador', 'secretario'].includes(r.role))
+        );
+        if (!allowed) {
+            return res.status(403).json({
+                success: false,
+                error: 'Usuário sem permissão para operar o bot desta escola',
+            });
+        }
+    }
+
     req.escolaId = escolaId;
     req.escola = validation.escola;
     next();
@@ -157,7 +174,7 @@ async function escolaIdMiddleware(req, res, next) {
 app.get('/health', (req, res) => {
     res.json({
         name: 'Chamada Diária Bot API',
-        version: '1.0.0',
+        version: '2.0.0',
         status: 'online',
         timestamp: new Date().toISOString(),
     });
@@ -171,13 +188,13 @@ app.use(apiKeyMiddleware);
 app.use(rateLimitMiddleware);
 app.use(escolaIdMiddleware);
 
-// Mount routes
 app.use('/', manualRoutes);
 app.use('/', alertRoutes);
 app.use('/', automationQueueRoutes);
+app.use('/', customAutomationsRoutes);
 
 // =====================
-// 404 Handler
+// 404 & Error Handlers
 // =====================
 
 app.use((req, res) => {
@@ -187,10 +204,6 @@ app.use((req, res) => {
         path: req.path,
     });
 });
-
-// =====================
-// Error Handler
-// =====================
 
 app.use((err, req, res, _next) => {
     console.error('Server error:', err);
@@ -205,39 +218,25 @@ app.use((err, req, res, _next) => {
 // =====================
 
 const server = app.listen(PORT, async () => {
-    console.log(`\n🤖 Bot API running on http://localhost:${PORT}`);
+    console.log(`\n🤖 Bot API v2 running on http://localhost:${PORT}`);
     console.log(`   Health: http://localhost:${PORT}/health`);
     console.log('');
 
-    // Durable queues are the primary automation engine. Legacy cron remains
-    // available as an explicit rollback while Redis/migrations are rolled out.
-    let queueStarted = false;
-    try {
-        queueStarted = await startQueueSystem();
-    } catch (error) {
-        console.error('[QUEUE] Startup failed:', error.message);
-    }
-    if (!queueStarted || process.env.LEGACY_CRON_ENABLED === 'true') {
-        console.warn('[CRON] Starting legacy scheduler fallback');
-        initCronJobs();
-    }
+    // Inicia exclusivamente o agendador de Automações Personalizadas
+    initCronJobs();
 
-    // Auto-reconnect saved sessions after 10s (give server time to stabilize)
+    // Auto-reconnect saved sessions after 10s
     setTimeout(() => {
-        autoStartSessions().catch(err => {
+        autoStartSessions().catch((err) => {
             console.error('❌ Auto-start failed:', err.message);
         });
     }, 10000);
 });
 
 async function shutdown(signal) {
-    console.log(`\n${signal} received, closing queues and HTTP server...`);
+    console.log(`\n${signal} received, closing HTTP server...`);
     server.close();
-    try {
-        await stopQueueSystem();
-    } finally {
-        process.exit(0);
-    }
+    process.exit(0);
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));

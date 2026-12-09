@@ -40,6 +40,10 @@ const TYPE_BADGES: Record<string, { label: string; className: string }> = {
   atestados: { label: "Atestados", className: "bg-amber-50 text-amber-800 border-amber-200" },
   siepe: { label: "SIEPE", className: "bg-indigo-50 text-indigo-700 border-indigo-200" },
   sistema: { label: "Sistema", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  success: { label: "Sucesso", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  destructive: { label: "Exclusão", className: "bg-red-50 text-red-700 border-red-200" },
+  warning: { label: "Alerta", className: "bg-amber-50 text-amber-800 border-amber-200" },
+  info: { label: "Info", className: "bg-sky-50 text-sky-700 border-sky-200" },
 };
 
 function formatarDataHora(iso?: string | null): string {

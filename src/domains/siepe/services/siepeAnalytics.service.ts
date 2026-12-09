@@ -315,15 +315,21 @@ async function fetchNotasAgregadasPorAluno(escolaId: string): Promise<
  */
 export async function carregarPainelSiepeEscola(
   escolaId: string,
+  anoLetivoId?: string | null,
 ): Promise<PainelSiepeEscolaData> {
-  // 1. Caminho rápido via RPC única no PostgreSQL
+  // 1. Caminho rápido via RPC v2 pré-agregada no PostgreSQL (~90ms)
   const { data: rpcPayload, error: rpcErr } = await (supabase.rpc as any)(
     "get_painel_siepe_dashboard",
-    { p_escola_id: escolaId },
+    { p_escola_id: escolaId, p_ano_letivo_id: anoLetivoId || null },
   );
 
-  if (!rpcErr && rpcPayload && Array.isArray(rpcPayload.turmas)) {
-    return montarPainelDeRpcPayload(rpcPayload);
+  if (!rpcErr && rpcPayload) {
+    if (rpcPayload.version === 2 && rpcPayload.kpis) {
+      return montarPainelDeRpcV2(rpcPayload);
+    }
+    if (Array.isArray(rpcPayload.turmas)) {
+      return montarPainelDeRpcPayload(rpcPayload);
+    }
   }
 
   // 2. Fallback leve (caso a migration da RPC ainda não tenha sido aplicada):
@@ -403,6 +409,85 @@ export async function carregarPainelSiepeEscola(
     alunos,
     atestados_pendentes: [],
   });
+}
+
+function montarPainelDeRpcV2(payload: {
+  kpis: PainelSiepeEscolaData["kpis"];
+  ranking_turmas: TurmaRankingSiepe[];
+  lista_prioritaria: Array<{
+    id: string;
+    nome: string;
+    matricula: string;
+    turma_id: string;
+    turma_nome: string;
+    siepe_id_aluno_matricula: string | null;
+    percentual_frequencia_siepe: number | null;
+    tem_boletim: boolean;
+    fnj: number;
+    fj: number;
+    disciplinas_abaixo_6: DisciplinaMediaResumo[];
+  }>;
+  atestados_pendentes?: PendenciaAtestadoEscolaItem[];
+}): PainelSiepeEscolaData {
+  const listaPrioritaria: AlunoIntervencaoPrioritaria[] = (
+    payload.lista_prioritaria || []
+  ).map((aluno) => {
+    const freq =
+      aluno.percentual_frequencia_siepe !== null &&
+      aluno.percentual_frequencia_siepe !== undefined
+        ? Number(aluno.percentual_frequencia_siepe)
+        : null;
+    const abaixo6 = Array.isArray(aluno.disciplinas_abaixo_6)
+      ? aluno.disciplinas_abaixo_6
+      : [];
+    const mediasParaRisco: DisciplinaMediaResumo[] =
+      abaixo6.length > 0
+        ? abaixo6
+        : aluno.tem_boletim
+          ? [{ disciplina: "Regular", media: 7 }]
+          : [];
+    return {
+      id: aluno.id,
+      nome: aluno.nome,
+      matricula: aluno.matricula,
+      turmaId: aluno.turma_id,
+      turmaNome: aluno.turma_nome || "Sem turma",
+      siepeIdAlunoMatricula: aluno.siepe_id_aluno_matricula,
+      frequenciaSiepe: freq,
+      temBoletim: !!aluno.tem_boletim,
+      fnj: Number(aluno.fnj || 0),
+      fj: Number(aluno.fj || 0),
+      risco: classificarRiscoSiepe(freq, mediasParaRisco),
+    };
+  });
+
+  const rankingTurmas: TurmaRankingSiepe[] = (payload.ranking_turmas || []).map(
+    (t) => ({
+      ...t,
+      mediaFrequenciaSiepe:
+        t.mediaFrequenciaSiepe !== null && t.mediaFrequenciaSiepe !== undefined
+          ? Number(t.mediaFrequenciaSiepe)
+          : null,
+      mediaFrequenciaLocal30d:
+        t.mediaFrequenciaLocal30d !== null &&
+        t.mediaFrequenciaLocal30d !== undefined
+          ? Number(t.mediaFrequenciaLocal30d)
+          : null,
+      divergenciaPercentual:
+        t.divergenciaPercentual !== null &&
+        t.divergenciaPercentual !== undefined
+          ? Number(t.divergenciaPercentual)
+          : null,
+      matriculas: Array.isArray(t.matriculas) ? t.matriculas : [],
+    }),
+  );
+
+  return {
+    kpis: payload.kpis,
+    rankingTurmas,
+    listaPrioritaria,
+    atestadosPendentes: payload.atestados_pendentes || [],
+  };
 }
 
 function montarPainelDeRpcPayload(payload: {

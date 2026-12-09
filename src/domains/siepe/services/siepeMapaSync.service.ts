@@ -20,6 +20,7 @@ export interface SyncMapaTurmaResult {
 export async function salvarMapaAlunoCache(
   alunoId: string,
   mapaData: SiepeMapaData,
+  escolaId?: string | null,
 ): Promise<void> {
   const resumo = mapaData?.resumo;
   const freq =
@@ -30,33 +31,64 @@ export async function salvarMapaAlunoCache(
       : null;
 
   const nowIso = new Date().toISOString();
+  const diasComFalta =
+    resumo?.dias_com_falta !== undefined ? Number(resumo.dias_com_falta) : null;
+  const aulasFnj =
+    resumo?.aulas_nao_justificadas !== undefined
+      ? Number(resumo.aulas_nao_justificadas)
+      : null;
+  const aulasFj =
+    resumo?.aulas_justificadas !== undefined
+      ? Number(resumo.aulas_justificadas)
+      : null;
 
-  const fullPayload: Record<string, unknown> = {
-    siepe_mapa_cache: mapaData,
-    siepe_dias_com_falta:
-      resumo?.dias_com_falta !== undefined ? Number(resumo.dias_com_falta) : null,
-    siepe_aulas_fnj:
-      resumo?.aulas_nao_justificadas !== undefined
-        ? Number(resumo.aulas_nao_justificadas)
-        : null,
-    siepe_aulas_fj:
-      resumo?.aulas_justificadas !== undefined
-        ? Number(resumo.aulas_justificadas)
-        : null,
+  let resolvedEscolaId = escolaId || null;
+  if (!resolvedEscolaId) {
+    const { data: alunoRow } = await (supabase as any)
+      .from("alunos")
+      .select("escola_id")
+      .eq("id", alunoId)
+      .maybeSingle();
+    resolvedEscolaId = alunoRow?.escola_id || null;
+  }
+
+  // 1. Grava o JSONB completo na tabela dedicada `siepe_mapas_alunos`
+  //    (trigger no Postgres sincroniza `siepe_faltas_diarias` automaticamente)
+  if (resolvedEscolaId) {
+    await (supabase as any)
+      .from("siepe_mapas_alunos")
+      .upsert(
+        {
+          aluno_id: alunoId,
+          escola_id: resolvedEscolaId,
+          mapa_json: mapaData,
+          dias_com_falta: diasComFalta,
+          aulas_fnj: aulasFnj,
+          aulas_fj: aulasFj,
+          updated_at: nowIso,
+        },
+        { onConflict: "aluno_id" },
+      );
+  }
+
+  // 2. Atualiza apenas colunas escalares leves em `alunos` (sem inflar `alunos` com JSONB)
+  const resumoPayload: Record<string, unknown> = {
+    siepe_dias_com_falta: diasComFalta,
+    siepe_aulas_fnj: aulasFnj,
+    siepe_aulas_fj: aulasFj,
     siepe_mapa_sync_em: nowIso,
     siepe_ultima_sync: nowIso,
   };
 
   if (freq !== null) {
-    fullPayload.percentual_frequencia_siepe = freq;
+    resumoPayload.percentual_frequencia_siepe = freq;
   }
 
   const { error } = await (supabase as any)
     .from("alunos")
-    .update(fullPayload)
+    .update(resumoPayload)
     .eq("id", alunoId);
 
-  // Fallback seguro caso a migration v2 ainda não tenha sido aplicada
   if (error && freq !== null) {
     await (supabase as any)
       .from("alunos")
@@ -141,7 +173,7 @@ export async function sincronizarMapasTurmaSiepe(params: {
 
       const mapaRes = await siepeClient.consultarMapaAluno(token, studentId);
       if (mapaRes?.data) {
-        await salvarMapaAlunoCache(aluno.id, mapaRes.data);
+        await salvarMapaAlunoCache(aluno.id, mapaRes.data, escolaId);
         result.alunosSincronizados++;
       }
     } catch (err) {

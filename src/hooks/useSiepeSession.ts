@@ -94,6 +94,7 @@ export function useSiepeSession(role: SiepeRole = "operador") {
       login: (loginStr: string, password: string) =>
         shared.login(loginStr, password, role),
       logout: shared.logout,
+      renewSession: shared.renewSession,
       clearLocalSession: shared.clearLocalSession,
       isSharedSession: true,
     };
@@ -105,6 +106,7 @@ export function useSiepeSession(role: SiepeRole = "operador") {
     loggingIn: localLoggingIn,
     login: localLogin,
     logout: localLogout,
+    renewSession: async () => localRef.current?.token || null,
     clearLocalSession: localClear,
     isSharedSession: false,
   };

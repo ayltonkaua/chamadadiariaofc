@@ -23,7 +23,6 @@ import { ptBR } from 'date-fns/locale';
 import { atestadosService, perfilAlunoService, type Aluno } from '@/domains';
 import { ObservacoesTab, BuscaAtivaTab } from '@/components/perfil';
 import { BoletimAluno } from '@/components/notas/BoletimAluno';
-import { SiepeMapaAlunoModal } from '@/components/siepe/SiepeMapaAlunoModal';
 import { SiepeRiscoBadge } from '@/components/siepe/SiepeRiscoBadge';
 import {
   buscaAtivaService,
@@ -524,19 +523,9 @@ export default function AlunoPage() {
                     Boletim Escolar (SIEPE)
                   </CardTitle>
                   <CardDescription>
-                    Notas por trimestre e faltas consolidadas importadas do portal SIEPE.
+                    Notas por trimestre e faltas consolidadas importadas pela Central SIEPE.
                   </CardDescription>
                 </div>
-                {canManage && (
-                  <SiepeMapaAlunoModal
-                    alunoId={aluno.id}
-                    alunoNome={aluno.nome}
-                    matricula={aluno.matricula}
-                    siepeIdAlunoMatricula={(aluno as any).siepe_id_aluno_matricula}
-                    atestadosAprovados={atestados}
-                    mediasDisciplinas={mediasDisciplinas}
-                  />
-                )}
               </CardHeader>
               <CardContent>
                 <BoletimAluno alunoId={aluno.id} />

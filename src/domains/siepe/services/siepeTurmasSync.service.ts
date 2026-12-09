@@ -69,6 +69,7 @@ export async function sincronizarTurmasSiepe(params: {
     alunosInseridos: 0,
     alunosAtualizados: 0,
     alunosIgnorados: 0,
+    conflitosTurma: [],
     erros: [],
   };
 
@@ -173,7 +174,7 @@ export async function sincronizarTurmasSiepe(params: {
 
     const { data: alunosExistentes, error: checkAlunosErr } = await (supabase as any)
       .from("alunos")
-      .select("id, matricula")
+      .select("id, matricula, turma_id, turmas:turma_id(nome)")
       .eq("escola_id", escolaId)
       .in("matricula", matriculas);
 
@@ -184,11 +185,28 @@ export async function sincronizarTurmasSiepe(params: {
       continue;
     }
 
-    const existentesMap = new Map<string, string>(
-      ((alunosExistentes || []) as Array<{ id: string; matricula: string }>).map(
-        (a) => [String(a.matricula).trim(), a.id],
-      ),
-    );
+    const existentesMap = new Map<
+      string,
+      { id: string; turma_id: string; turmaNome: string }
+    >();
+    for (const a of (alunosExistentes || []) as Array<{
+      id: string;
+      matricula: string;
+      turma_id: string;
+      turmas?: { nome?: string } | Array<{ nome?: string }> | null;
+    }>) {
+      const mat = String(a.matricula).trim();
+      const tObj = Array.isArray(a.turmas) ? a.turmas[0] : a.turmas;
+      const entry = {
+        id: a.id,
+        turma_id: a.turma_id,
+        turmaNome: tObj?.nome || "Outra turma",
+      };
+      // Prioriza o registro que já está na turma destino (caso haja matrícula duplicada)
+      if (!existentesMap.has(mat) || a.turma_id === localTurmaId) {
+        existentesMap.set(mat, entry);
+      }
+    }
 
     const novosAlunos: Array<Record<string, unknown>> = [];
     const alunosParaAtualizar: Array<{ id: string; data: Record<string, unknown> }> = [];
@@ -197,26 +215,41 @@ export async function sincronizarTurmasSiepe(params: {
       const matricula = String(alunoSiepe.matricula || "").trim();
       if (!matricula) continue;
 
+      const nomeLimpo = (alunoSiepe.nome || "").replace(/\s+/g, " ").trim();
       const dataNasc = parseDataNascimentoSiepe(alunoSiepe.data_nascimento);
       const situacao = mapSituacaoSiepe(alunoSiepe.situacao);
-      const existingId = existentesMap.get(matricula);
+      const existing = existentesMap.get(matricula);
 
-      if (existingId) {
+      if (existing) {
+        // Proteção anti-vazamento: aluno já existe em OUTRA turma e remanejamento está desativado
+        if (existing.turma_id !== localTurmaId && !remanejarTurma) {
+          result.alunosIgnorados++;
+          result.conflitosTurma?.push({
+            nome: nomeLimpo,
+            matricula,
+            turmaAtualNome: existing.turmaNome,
+            turmaDestinoNome: item.turmaNome,
+          });
+          result.erros.push(
+            `Conflito de turma: ${nomeLimpo} (mat. ${matricula}) está em "${existing.turmaNome}" no Chamada Diária (SIEPE: ${item.turmaNome}). Ative "Remanejar turma" ou transfira manualmente.`,
+          );
+          continue;
+        }
+
         if (estrategiaDuplicados === "atualizar") {
           const updateData: Record<string, unknown> = {
-            nome: alunoSiepe.nome.trim(),
+            nome: nomeLimpo,
             situacao,
             siepe_id_aluno_matricula: alunoSiepe.id_aluno_matricula,
             siepe_ultima_sync: nowIso,
           };
-          // Só altera turma_id se o gestor autorizar explicitamente (preserva histórico de presenças)
           if (remanejarTurma) {
             updateData.turma_id = localTurmaId;
           }
           if (dataNasc) {
             updateData.data_nascimento = dataNasc;
           }
-          alunosParaAtualizar.push({ id: existingId, data: updateData });
+          alunosParaAtualizar.push({ id: existing.id, data: updateData });
         } else {
           result.alunosIgnorados++;
         }
@@ -225,7 +258,7 @@ export async function sincronizarTurmasSiepe(params: {
           escola_id: escolaId,
           turma_id: localTurmaId,
           matricula,
-          nome: alunoSiepe.nome.trim(),
+          nome: nomeLimpo,
           data_nascimento: dataNasc,
           situacao,
           siepe_id_aluno_matricula: alunoSiepe.id_aluno_matricula,

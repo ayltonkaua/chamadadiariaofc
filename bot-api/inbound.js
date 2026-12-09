@@ -19,13 +19,40 @@ const { startConsultaBeneficioFlow } = require('./flows/consultaBeneficioFlow');
 const { handleStateMachine } = require('./stateMachine');
 const { handleWaitAtendimentoMsg, routeToOpenAtendimento } = require('./flows/atendimentoFlow');
 const { extractInteractiveResponse, sendMenuURA } = require('./utils/buttons');
-const { transcribeAudio } = require('./utils/audioTranscriber');
+const fs = require('fs');
+const path = require('path');
+const { transcribeAudio, hasFastCloudTranscriber } = require('./utils/audioTranscriber');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 // ═══════════════════════════════════════════════
-// Mapa LID → Telefone real (resolve o bug @lid do Baileys v6+)
+// Mapa LID → Telefone real persistido em disco (sobrevive a restarts)
 // ═══════════════════════════════════════════════
+const LID_MAP_FILE = path.join(__dirname, 'sessions', 'lid-map.json');
 const lidToPhoneMap = new Map();
+
+try {
+    if (fs.existsSync(LID_MAP_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(LID_MAP_FILE, 'utf8'));
+        for (const [k, v] of Object.entries(parsed || {})) {
+            lidToPhoneMap.set(k, v);
+        }
+        console.log(`🔗 [LID-MAP] Carregados ${lidToPhoneMap.size} mapeamento(s) persistido(s).`);
+    }
+} catch (e) {
+    console.warn('[LID-MAP] Não foi possível carregar cache em disco:', e.message);
+}
+
+function saveLidMapping(lidId, phone) {
+    if (!lidId || !phone) return;
+    if (lidToPhoneMap.get(lidId) === phone) return;
+    lidToPhoneMap.set(lidId, phone);
+    try {
+        fs.mkdirSync(path.dirname(LID_MAP_FILE), { recursive: true });
+        fs.writeFileSync(LID_MAP_FILE, JSON.stringify(Object.fromEntries(lidToPhoneMap), null, 2), 'utf8');
+    } catch (_) {
+        // best-effort
+    }
+}
 
 /**
  * Resolve o telefone REAL a partir de um remoteJid que pode ser @lid.
@@ -68,8 +95,8 @@ function resolvePhoneFromMessage(msg) {
             // Extrair telefone de qualquer formato JID
             const cleaned = candidate.split('@')[0].replace(/\D/g, '');
             if (cleaned.length >= 10 && cleaned.length <= 13) {
-                // Encontramos um telefone real! Cachear o mapeamento
-                lidToPhoneMap.set(lidId, cleaned);
+                // Encontramos um telefone real! Cachear e persistir o mapeamento
+                saveLidMapping(lidId, cleaned);
                 console.log(`🔗 [LID-MAP] Mapeado ${lidId.substring(0,8)}... → ${cleaned.slice(-8)} (fonte: candidato)`);
                 return { phone: cleaned, jid: remoteJid, source: 'lid-resolved' };
             }
@@ -167,10 +194,12 @@ function setupInboundListener(sock, escolaId) {
                         return;
                     }
 
-                    // Feedback imediato
-                    await sock.sendMessage(msg.key.remoteJid, { 
-                        text: '🎤 Recebi seu áudio! Transcrevendo...' 
-                    }, { quoted: msg });
+                    // Só envia aviso de "Transcrevendo..." se estiver usando CPU local (Groq responde em <1s)
+                    if (!hasFastCloudTranscriber()) {
+                        await sock.sendMessage(msg.key.remoteJid, { 
+                            text: '🎤 Recebi seu áudio! Transcrevendo...' 
+                        }, { quoted: msg });
+                    }
 
                     // Baixar o áudio
                     const stream = await downloadContentFromMessage(audioMsg, 'audio');
@@ -237,7 +266,7 @@ function setupInboundListener(sock, escolaId) {
                 if (sentMsg?.key?.remoteJid?.includes('@lid') && phoneForMapping) {
                     const lidId = sentMsg.key.remoteJid.split('@')[0];
                     if (!lidToPhoneMap.has(lidId)) {
-                        lidToPhoneMap.set(lidId, phoneForMapping);
+                        saveLidMapping(lidId, phoneForMapping);
                         console.log(`🔗 [LID-MAP] replyFn: ${lidId.substring(0,8)}... → ${phoneForMapping.slice(-8)}`);
                     }
                 }

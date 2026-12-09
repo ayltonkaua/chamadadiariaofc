@@ -70,17 +70,26 @@ export async function registrarAuditoria(
       .from("audit_logs")
       .insert(fullPayload);
 
-    // Fallback seguro caso a migration de upgrade ainda não tenha sido aplicada
+    // Fallback seguro caso alguma coluna avançada não exista
     if (error) {
-      await (supabase as any).from("audit_logs").insert({
-        user_email: userEmail,
-        type: input.type,
-        action: input.action,
-        details: input.details || null,
-      });
+      console.warn("[Auditoria] Falha ao gravar log completo:", error.message);
+      const { error: fallbackError } = await (supabase as any)
+        .from("audit_logs")
+        .insert({
+          escola_id: input.escolaId || null,
+          user_id: userId,
+          user_email: userEmail,
+          type: "info",
+          action: input.action,
+          details: input.details || null,
+        });
+      if (fallbackError) {
+        console.warn("[Auditoria] Falha no fallback de log:", fallbackError.message);
+      }
     }
-  } catch {
+  } catch (err) {
     // Auditoria nunca deve quebrar o fluxo principal do usuário
+    console.warn("[Auditoria] Exceção ao gravar log:", err);
   }
 }
 

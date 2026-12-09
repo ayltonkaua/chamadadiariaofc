@@ -1,15 +1,45 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Loader2, Zap, AlertTriangle, CalendarDays, Save, Sparkles, Users, Search, Send, RefreshCw, Shield, Activity, PauseCircle, PlayCircle, Clock3, CheckCircle2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import type { AutomationQueueStatus, WhatsAppBotConfig, WhatsAppGroup } from '@/domains/whatsappBot';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Clock,
+  Loader2,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+  Users,
+  Zap,
+} from 'lucide-react';
+import type {
+  CustomAutomationDestino,
+  CustomAutomationGatilho,
+  Turma,
+  WhatsAppBotConfig,
+  WhatsAppCustomAutomation,
+  WhatsAppGroup,
+} from '@/domains/whatsappBot';
 import { whatsappBotService } from '@/domains/whatsappBot';
-import AiMessageGenerator from './AiMessageGenerator';
 import { toast } from 'sonner';
 
 interface BotAutomationsProps {
@@ -20,609 +50,602 @@ interface BotAutomationsProps {
   escolaId: string;
 }
 
-export default function BotAutomations({ config, savingConfig, onSaveConfig, isConnected, escolaId }: BotAutomationsProps) {
-  // Local state based on config
-  const [autoFaltaDiaria, setAutoFaltaDiaria] = useState(config?.auto_falta_diaria ?? false);
-  const [autoFaltaImediata, setAutoFaltaImediata] = useState(config?.auto_falta_imediata ?? false);
-  const [toleranciaFalta, setToleranciaFalta] = useState(config?.falta_imediata_tolerancia_min ?? 10);
-  const [horarioFaltaDiaria, setHorarioFaltaDiaria] = useState(config?.horario_falta_diaria ?? '18:00:00');
-  const [templateFaltaDiaria, setTemplateFaltaDiaria] = useState(config?.template_falta_diaria ?? '');
+const GATILHO_LABELS: Record<CustomAutomationGatilho, string> = {
+  horario_fixo: 'Horário fixo (agendado)',
+  falta_dia: 'Aluno faltou no dia',
+  faltas_consecutivas: 'Faltas consecutivas',
+  manual: 'Somente disparo manual',
+};
 
-  const [autoConsecutiva, setAutoConsecutiva] = useState(config?.auto_consecutiva ?? false);
-  const [templateConsecutiva, setTemplateConsecutiva] = useState(config?.template_consecutiva ?? '');
+const DESTINO_LABELS: Record<CustomAutomationDestino, string> = {
+  responsavel: 'Responsável do aluno',
+  turma: 'Turma específica',
+  grupo_whatsapp: 'Grupo do WhatsApp',
+};
 
-  const [autoMensal, setAutoMensal] = useState(config?.auto_mensal ?? false);
-  const [templateMensal, setTemplateMensal] = useState(config?.template_mensal ?? '');
+const DIAS_SEMANA = [
+  { value: 1, label: 'Seg' },
+  { value: 2, label: 'Ter' },
+  { value: 3, label: 'Qua' },
+  { value: 4, label: 'Qui' },
+  { value: 5, label: 'Sex' },
+  { value: 6, label: 'Sáb' },
+  { value: 7, label: 'Dom' },
+];
 
-  // Busca Ativa state
-  const [grupoBuscaAtivaId, setGrupoBuscaAtivaId] = useState(config?.grupo_busca_ativa_id ?? '');
-  const [templateEscalacao, setTemplateEscalacao] = useState(config?.template_escalacao ?? '');
-  const [whatsappGroups, setWhatsappGroups] = useState<WhatsAppGroup[]>([]);
-  const [loadingGroups, setLoadingGroups] = useState(false);
-  const [sendingBuscaAtiva, setSendingBuscaAtiva] = useState(false);
-  const [queueStatus, setQueueStatus] = useState<AutomationQueueStatus | null>(null);
-  const [queueAction, setQueueAction] = useState(false);
+const VARIAVEIS = ['{nome}', '{responsavel}', '{turma}', '{faltas}', '{data}'];
 
-  // Calendário / Aulas state
-  const [temAulaHoje, setTemAulaHoje] = useState(config?.tem_aula_hoje ?? true);
-  const [motivoSemAula, setMotivoSemAula] = useState(config?.motivo_sem_aula ?? '');
+interface FormState {
+  nome: string;
+  ativo: boolean;
+  gatilho: CustomAutomationGatilho;
+  destino_tipo: CustomAutomationDestino;
+  destino_id: string;
+  destino_nome: string;
+  horario: string;
+  dias_semana: number[];
+  min_faltas: number;
+  mensagem_template: string;
+}
 
-  // Sync local state when config loads/changes
-  useEffect(() => {
-    if (config) {
-      setAutoFaltaDiaria(config.auto_falta_diaria ?? false);
-      setAutoFaltaImediata(config.auto_falta_imediata ?? false);
-      setToleranciaFalta(config.falta_imediata_tolerancia_min ?? 10);
-      setHorarioFaltaDiaria(config.horario_falta_diaria ?? '18:00:00');
-      setTemplateFaltaDiaria(config.template_falta_diaria ?? '');
-      setAutoConsecutiva(config.auto_consecutiva ?? false);
-      setTemplateConsecutiva(config.template_consecutiva ?? '');
-      setAutoMensal(config.auto_mensal ?? false);
-      setTemplateMensal(config.template_mensal ?? '');
-      setGrupoBuscaAtivaId(config.grupo_busca_ativa_id ?? '');
-      setTemplateEscalacao(config.template_escalacao ?? '');
-      setTemAulaHoje(config.tem_aula_hoje ?? true);
-      setMotivoSemAula(config.motivo_sem_aula ?? '');
-    }
-  }, [config]);
+const INITIAL_FORM: FormState = {
+  nome: '',
+  ativo: true,
+  gatilho: 'falta_dia',
+  destino_tipo: 'responsavel',
+  destino_id: '',
+  destino_nome: '',
+  horario: '18:00',
+  dias_semana: [1, 2, 3, 4, 5],
+  min_faltas: 2,
+  mensagem_template:
+    'Olá {responsavel}, informamos que {nome} ({turma}) registrou falta em {data}. Qualquer dúvida, responda esta mensagem.',
+};
 
-  // Load WhatsApp groups
-  const loadGroups = useCallback(async () => {
-    if (!escolaId || !isConnected) return;
-    setLoadingGroups(true);
-    try {
-      const groups = await whatsappBotService.getWhatsAppGroups(escolaId);
-      setWhatsappGroups(groups);
-    } catch (err: any) {
-      console.error('Error loading groups:', err);
-    } finally {
-      setLoadingGroups(false);
-    }
-  }, [escolaId, isConnected]);
+export default function BotAutomations({
+  config,
+  isConnected,
+  escolaId,
+}: BotAutomationsProps) {
+  const [automacoes, setAutomacoes] = useState<WhatsAppCustomAutomation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [turmas, setTurmas] = useState<Turma[]>([]);
+  const [grupos, setGrupos] = useState<WhatsAppGroup[]>([]);
 
-  useEffect(() => {
-    if (isConnected) loadGroups();
-  }, [isConnected, loadGroups]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [saving, setSaving] = useState(false);
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const loadQueueStatus = useCallback(async () => {
+  const loadAutomacoes = useCallback(async () => {
     if (!escolaId) return;
+    setLoading(true);
     try {
-      setQueueStatus(await whatsappBotService.getAutomationQueueStatus(escolaId));
-    } catch {
-      setQueueStatus(null);
+      const list = await whatsappBotService.getCustomAutomations(escolaId);
+      setAutomacoes(list);
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao carregar automações.');
+    } finally {
+      setLoading(false);
     }
   }, [escolaId]);
 
   useEffect(() => {
-    loadQueueStatus();
-    const timer = window.setInterval(loadQueueStatus, 15000);
-    return () => window.clearInterval(timer);
-  }, [loadQueueStatus]);
+    void loadAutomacoes();
+  }, [loadAutomacoes]);
 
-  const selectedGroupName = whatsappGroups.find(g => g.id === grupoBuscaAtivaId)?.name 
-    || config?.grupos_favoritos?.find(g => g.id === grupoBuscaAtivaId)?.name
-    || '';
+  useEffect(() => {
+    if (!escolaId) return;
+    whatsappBotService
+      .getTurmas(escolaId)
+      .then(setTurmas)
+      .catch(() => {});
+  }, [escolaId]);
 
-  const hasChanges = 
-    autoFaltaDiaria !== (config?.auto_falta_diaria ?? false) ||
-    autoFaltaImediata !== (config?.auto_falta_imediata ?? false) ||
-    toleranciaFalta !== (config?.falta_imediata_tolerancia_min ?? 10) ||
-    horarioFaltaDiaria !== (config?.horario_falta_diaria ?? '18:00:00') ||
-    templateFaltaDiaria !== (config?.template_falta_diaria ?? '') ||
-    autoConsecutiva !== (config?.auto_consecutiva ?? false) ||
-    templateConsecutiva !== (config?.template_consecutiva ?? '') ||
-    autoMensal !== (config?.auto_mensal ?? false) ||
-    templateMensal !== (config?.template_mensal ?? '') ||
-    grupoBuscaAtivaId !== (config?.grupo_busca_ativa_id ?? '') ||
-    templateEscalacao !== (config?.template_escalacao ?? '') ||
-    temAulaHoje !== (config?.tem_aula_hoje ?? true) ||
-    motivoSemAula !== (config?.motivo_sem_aula ?? '');
+  useEffect(() => {
+    if (!escolaId) return;
+    if (isConnected) {
+      whatsappBotService
+        .getWhatsAppGroups(escolaId)
+        .then(setGrupos)
+        .catch(() => {
+          if (config?.grupos_favoritos?.length) {
+            setGrupos(
+              config.grupos_favoritos.map((g) => ({
+                id: g.id,
+                name: g.name,
+                participants: 0,
+              })),
+            );
+          }
+        });
+    } else if (config?.grupos_favoritos?.length) {
+      setGrupos(
+        config.grupos_favoritos.map((g) => ({
+          id: g.id,
+          name: g.name,
+          participants: 0,
+        })),
+      );
+    }
+  }, [escolaId, isConnected, config?.grupos_favoritos]);
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm(INITIAL_FORM);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (item: WhatsAppCustomAutomation) => {
+    setEditingId(item.id);
+    setForm({
+      nome: item.nome,
+      ativo: item.ativo,
+      gatilho: item.gatilho,
+      destino_tipo: item.destino_tipo,
+      destino_id: item.destino_id || '',
+      destino_nome: item.destino_nome || '',
+      horario: (item.horario || '18:00').slice(0, 5),
+      dias_semana: item.dias_semana?.length ? item.dias_semana : [1, 2, 3, 4, 5],
+      min_faltas: item.min_faltas ?? 2,
+      mensagem_template: item.mensagem_template,
+    });
+    setModalOpen(true);
+  };
+
+  const toggleDia = (dia: number) => {
+    setForm((prev) => ({
+      ...prev,
+      dias_semana: prev.dias_semana.includes(dia)
+        ? prev.dias_semana.filter((d) => d !== dia)
+        : [...prev.dias_semana, dia].sort((a, b) => a - b),
+    }));
+  };
 
   const handleSave = async () => {
-    await onSaveConfig({
-      auto_falta_diaria: autoFaltaDiaria,
-      auto_falta_imediata: autoFaltaImediata,
-      falta_imediata_tolerancia_min: toleranciaFalta,
-      horario_falta_diaria: horarioFaltaDiaria,
-      template_falta_diaria: templateFaltaDiaria,
-      auto_consecutiva: autoConsecutiva,
-      template_consecutiva: templateConsecutiva,
-      auto_mensal: autoMensal,
-      template_mensal: templateMensal,
-      grupo_busca_ativa_id: grupoBuscaAtivaId || null,
-      template_escalacao: templateEscalacao,
-      tem_aula_hoje: temAulaHoje,
-      motivo_sem_aula: motivoSemAula,
-    } as any);
-  };
-
-  const toggleQueuePause = async () => {
-    if (!queueStatus?.queue) return;
-    setQueueAction(true);
-    try {
-      if (queueStatus.queue.paused) {
-        await whatsappBotService.resumeAutomationQueue(escolaId);
-        toast.success('Fila de automações retomada.');
-      } else {
-        await whatsappBotService.pauseAutomationQueue(escolaId);
-        toast.success('Fila de automações pausada.');
-      }
-      await loadQueueStatus();
-    } catch (error: any) {
-      toast.error(error.message || 'Não foi possível alterar a fila.');
-    } finally {
-      setQueueAction(false);
-    }
-  };
-
-  // Manual dispatch: send alerts to group NOW
-  const handleSendBuscaAtivaNow = async () => {
-    const targetGroup = grupoBuscaAtivaId || config?.grupo_busca_ativa_id;
-    if (!targetGroup) {
-      toast.error('Selecione e salve o grupo da Busca Ativa antes de disparar.');
+    if (!form.nome.trim()) {
+      toast.error('Informe um nome para a automação.');
       return;
     }
-    setSendingBuscaAtiva(true);
+    if (!form.mensagem_template.trim()) {
+      toast.error('Informe a mensagem da automação.');
+      return;
+    }
+    if (
+      (form.destino_tipo === 'grupo_whatsapp' || form.destino_tipo === 'turma') &&
+      !form.destino_id
+    ) {
+      toast.error('Selecione o destino (turma ou grupo do WhatsApp).');
+      return;
+    }
+
+    let destinoNome = form.destino_nome || null;
+    if (form.destino_tipo === 'turma') {
+      destinoNome = turmas.find((t) => t.id === form.destino_id)?.nome || destinoNome;
+    } else if (form.destino_tipo === 'grupo_whatsapp') {
+      destinoNome = grupos.find((g) => g.id === form.destino_id)?.name || destinoNome;
+    } else {
+      destinoNome = 'Responsável do aluno';
+    }
+
+    const payload = {
+      nome: form.nome.trim(),
+      ativo: form.ativo,
+      gatilho: form.gatilho,
+      destino_tipo: form.destino_tipo,
+      destino_id: form.destino_tipo === 'responsavel' ? null : form.destino_id || null,
+      destino_nome: destinoNome,
+      horario: form.gatilho === 'manual' ? null : `${form.horario}:00`,
+      dias_semana: form.dias_semana.length ? form.dias_semana : [1, 2, 3, 4, 5],
+      min_faltas: form.gatilho === 'faltas_consecutivas' ? Math.max(1, form.min_faltas) : null,
+      mensagem_template: form.mensagem_template.trim(),
+    };
+
+    setSaving(true);
     try {
-      const result = await whatsappBotService.sendDailyAbsencesToGroup(escolaId, targetGroup);
-      if (result.totalFaltosos === 0) {
-        toast.info('Nenhum aluno faltou hoje — nenhuma mensagem enviada.');
+      if (editingId) {
+        await whatsappBotService.updateCustomAutomation(editingId, payload);
+        toast.success('Automação atualizada!');
       } else {
-        toast.success(`Alerta enviado! ${result.totalFaltosos} faltosos, ${result.criticos} críticos.`);
+        await whatsappBotService.createCustomAutomation(escolaId, payload);
+        toast.success('Automação personalizada criada!');
       }
+      setModalOpen(false);
+      await loadAutomacoes();
     } catch (err: any) {
-      toast.error('Erro ao enviar alerta: ' + err.message);
+      toast.error(err?.message || 'Erro ao salvar automação.');
     } finally {
-      setSendingBuscaAtiva(false);
+      setSaving(false);
+    }
+  };
+
+  const handleToggleAtivo = async (item: WhatsAppCustomAutomation) => {
+    try {
+      const updated = await whatsappBotService.updateCustomAutomation(item.id, {
+        ativo: !item.ativo,
+      });
+      setAutomacoes((prev) => prev.map((a) => (a.id === item.id ? updated : a)));
+      toast.success(updated.ativo ? 'Automação ativada.' : 'Automação pausada.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao alterar status.');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await whatsappBotService.deleteCustomAutomation(id);
+      setAutomacoes((prev) => prev.filter((a) => a.id !== id));
+      toast.success('Automação excluída.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao excluir automação.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleRunNow = async (item: WhatsAppCustomAutomation) => {
+    if (!isConnected) {
+      toast.error('Conecte o WhatsApp da escola antes de executar.');
+      return;
+    }
+    setRunningId(item.id);
+    try {
+      const res = await whatsappBotService.runCustomAutomationNow(escolaId, item.id);
+      toast.success(
+        res.message ||
+          `Execução concluída: ${res.sent || 0} enviada(s), ${res.failed || 0} falha(s).`,
+      );
+      await loadAutomacoes();
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao executar automação.');
+    } finally {
+      setRunningId(null);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-800">Regras de Automação</h2>
-          <p className="text-sm text-slate-600">O bot trabalhará de forma autônoma nestes horários.</p>
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Zap className="h-5 w-5 text-indigo-600" />
+            Automações Personalizadas
+          </h2>
+          <p className="text-sm text-slate-600">
+            Crie suas próprias regras de envio (horário, faltas ou disparo manual). Nenhuma automação fixa roda sem você criar.
+          </p>
         </div>
-        <Button onClick={handleSave} disabled={!hasChanges || savingConfig} className="w-full sm:w-auto">
-          {savingConfig ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-          Salvar Modificações
+        <Button onClick={openCreateModal} className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Plus className="h-4 w-4" />
+          Nova Automação
         </Button>
       </div>
 
-      <Card className="overflow-hidden border-slate-200 bg-slate-950 text-white">
-        <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-violet-500/20 p-2.5 text-violet-300">
-                <Activity className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-semibold">Motor de automações</h3>
-                  <Badge className={queueStatus?.enabled && queueStatus.eventsWorkerRunning
-                    ? 'border-emerald-400/20 bg-emerald-400/15 text-emerald-200'
-                    : 'border-amber-400/20 bg-amber-400/15 text-amber-200'}>
-                    {queueStatus?.enabled && queueStatus.eventsWorkerRunning ? 'Fila operacional' : 'Modo legado'}
-                  </Badge>
-                  {queueStatus?.queue?.paused && (
-                    <Badge className="border-amber-400/20 bg-amber-400/15 text-amber-200">Pausada</Badge>
-                  )}
-                </div>
-                <p className="mt-1 text-sm text-slate-300">
-                  Processamento persistente por escola, com retomada automática e intervalo seguro entre envios.
-                </p>
-              </div>
-            </div>
-
-            {queueStatus?.queue && (
-              <Button
-                variant="outline"
-                onClick={toggleQueuePause}
-                disabled={queueAction}
-                className="border-slate-600 bg-transparent text-white hover:bg-slate-800 hover:text-white"
-              >
-                {queueAction ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : queueStatus.queue.paused ? (
-                  <PlayCircle className="mr-2 h-4 w-4" />
-                ) : (
-                  <PauseCircle className="mr-2 h-4 w-4" />
-                )}
-                {queueStatus.queue.paused ? 'Retomar fila' : 'Pausar fila'}
-              </Button>
-            )}
-          </div>
-
-          {queueStatus?.queue && (
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <QueueMetric
-                icon={Clock3}
-                label="Aguardando"
-                value={(queueStatus.queue.counts.waiting || 0) + (queueStatus.queue.counts.delayed || 0)}
-              />
-              <QueueMetric icon={Activity} label="Processando" value={queueStatus.queue.counts.active || 0} />
-              <QueueMetric icon={CheckCircle2} label="Enviadas hoje" value={queueStatus.deliveries.sent || 0} />
-              <QueueMetric icon={AlertTriangle} label="Falhas hoje" value={(queueStatus.deliveries.failed || 0) + (queueStatus.deliveries.dead_letter || 0)} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Card 0: Status de Aula */}
-      <Card className={`border-l-4 transition-all ${temAulaHoje ? 'border-l-blue-500 bg-white' : 'border-l-orange-500 bg-orange-50/50'}`}>
-        <CardHeader className="pb-3">
-          <div className="flex justify-between items-center mb-1">
-            <Badge variant={temAulaHoje ? 'default' : 'destructive'} className={temAulaHoje ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}>
-              {temAulaHoje ? '📚 SIM, TEM AULA' : '❌ NÃO TEM AULA'}
-            </Badge>
-            <Switch checked={temAulaHoje} onCheckedChange={setTemAulaHoje} />
-          </div>
-          <CardTitle className="text-lg flex items-center gap-2">
-            Status de Aula Hoje
-          </CardTitle>
-          <CardDescription>
-            Como o bot deve responder quando os pais perguntarem "Hoje tem aula?".
-          </CardDescription>
-        </CardHeader>
-        {!temAulaHoje && (
-          <CardContent>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Motivo (ex: Recesso Escolar, Chuva Forte, Reunião)</label>
-            <Input 
-              value={motivoSemAula} 
-              onChange={(e) => setMotivoSemAula(e.target.value)}
-              placeholder="Ex: Ponto Facultativo..."
-            />
+      {loading ? (
+        <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-500">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Carregando suas automações...
+        </div>
+      ) : automacoes.length === 0 ? (
+        <Card className="border-dashed border-slate-300 bg-white shadow-none">
+          <CardContent className="py-12 text-center space-y-3">
+            <p className="text-sm font-semibold text-slate-800">
+              Nenhuma automação personalizada criada ainda
+            </p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Todas as automações fixas antigas foram desativadas. Clique em &quot;Nova Automação&quot; para configurar exatamente o que, quando e para quem o bot deve enviar.
+            </p>
+            <Button onClick={openCreateModal} variant="outline" size="sm" className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              Criar primeira automação
+            </Button>
           </CardContent>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {automacoes.map((item) => (
+            <Card key={item.id} className="border-slate-200 bg-white shadow-none">
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <CardTitle className="text-base truncate">{item.nome}</CardTitle>
+                    <CardDescription className="text-xs mt-1 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="text-[11px]">
+                        {GATILHO_LABELS[item.gatilho]}
+                      </Badge>
+                      <Badge variant="outline" className="text-[11px] bg-slate-50">
+                        <Users className="h-3 w-3 mr-1" />
+                        {item.destino_nome || DESTINO_LABELS[item.destino_tipo]}
+                      </Badge>
+                      {item.gatilho !== 'manual' && item.horario && (
+                        <Badge variant="outline" className="text-[11px] bg-indigo-50 text-indigo-700 border-indigo-200">
+                          <Clock className="h-3 w-3 mr-1" />
+                          {item.horario.slice(0, 5)}
+                        </Badge>
+                      )}
+                    </CardDescription>
+                  </div>
+                  <Switch
+                    checked={item.ativo}
+                    onCheckedChange={() => void handleToggleAtivo(item)}
+                    aria-label={`Ativar ou pausar ${item.nome}`}
+                  />
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-slate-600 bg-slate-50 rounded-lg border border-slate-100 p-2.5 whitespace-pre-wrap line-clamp-3">
+                  {item.mensagem_template}
+                </p>
 
-      {!isConnected && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
-            As automações só serão disparadas de fato se o status do dispositivo estiver <strong>Conectado</strong> no Painel Principal.
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] text-slate-400">
+                    {item.ultimo_disparo
+                      ? `Último disparo: ${new Date(item.ultimo_disparo).toLocaleString('pt-BR')}`
+                      : 'Nunca executada'}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs gap-1"
+                      disabled={runningId === item.id || !isConnected}
+                      onClick={() => void handleRunNow(item)}
+                      title={!isConnected ? 'Conecte o WhatsApp primeiro' : 'Executar agora'}
+                    >
+                      {runningId === item.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Play className="h-3 w-3" />
+                      )}
+                      Executar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => openEditModal(item)}
+                      title="Editar"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-red-600 hover:bg-red-50"
+                      disabled={deletingId === item.id}
+                      onClick={() => void handleDelete(item.id)}
+                      title="Excluir"
+                    >
+                      {deletingId === item.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Card 1: Falta Diária */}
-        <Card className={`border-l-4 transition-colors ${autoFaltaDiaria ? 'border-l-violet-500 bg-white' : 'border-l-slate-300 bg-slate-50/50'}`}>
-          <CardHeader className="pb-3">
-            <div className="flex justify-between items-center mb-1">
-              <Badge variant={autoFaltaDiaria ? 'default' : 'secondary'} className={autoFaltaDiaria ? 'bg-violet-100 text-violet-700 hover:bg-violet-200' : ''}>
-                {autoFaltaDiaria ? '🟢 ATIVA' : '⚪ INATIVA'}
-              </Badge>
-              <Switch checked={autoFaltaDiaria} onCheckedChange={setAutoFaltaDiaria} />
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingId ? 'Editar Automação Personalizada' : 'Nova Automação Personalizada'}
+            </DialogTitle>
+            <DialogDescription>
+              Configure gatilho, destino, horário e o texto exato que será enviado.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="auto-nome">Nome da automação</Label>
+              <Input
+                id="auto-nome"
+                value={form.nome}
+                onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
+                placeholder="Ex.: Aviso de falta diária às 18h"
+              />
             </div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Zap className={`h-5 w-5 ${autoFaltaDiaria ? 'text-violet-500' : 'text-slate-400'}`} />
-              Alerta de Falta Diária
-            </CardTitle>
-            <CardDescription>
-              Avisa automaticamente os pais quando o aluno faltar no dia de hoje.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="transition-colors">
-              <div className="flex flex-col sm:flex-row gap-4 mb-4">
-                <div className="flex-1">
-                  <label className="text-xs font-semibold text-slate-600 block mb-1">Horário Execução</label>
-                  <Select value={horarioFaltaDiaria} onValueChange={setHorarioFaltaDiaria} disabled={!autoFaltaDiaria}>
-                    <SelectTrigger className="h-10">
-                      <SelectValue placeholder="Escolha a hora" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="12:30:00">12:30 (Trás Pós-Aula Manhã)</SelectItem>
-                      <SelectItem value="18:00:00">18:00 (Trás Pós-Aula Tarde)</SelectItem>
-                      <SelectItem value="22:30:00">22:30 (Trás Pós-Aula Noite)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex-1 rounded-lg border border-violet-100 bg-violet-50/60 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">Após salvar a chamada</p>
-                      <p className="text-xs text-slate-600">Enfileira a ausência sem esperar o cron do turno.</p>
-                    </div>
-                    <Switch checked={autoFaltaImediata} onCheckedChange={setAutoFaltaImediata} />
-                  </div>
-                  {autoFaltaImediata && (
-                    <div className="mt-3">
-                      <label className="mb-1 block text-xs font-semibold text-slate-600">
-                        Tolerância para correções
-                      </label>
-                      <Select
-                        value={String(toleranciaFalta)}
-                        onValueChange={(value) => setToleranciaFalta(Number(value))}
-                      >
-                        <SelectTrigger className="bg-white">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="5">5 minutos</SelectItem>
-                          <SelectItem value="10">10 minutos</SelectItem>
-                          <SelectItem value="15">15 minutos</SelectItem>
-                          <SelectItem value="30">30 minutos</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Gatilho</Label>
+                <Select
+                  value={form.gatilho}
+                  onValueChange={(v) =>
+                    setForm((f) => ({ ...f, gatilho: v as CustomAutomationGatilho }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="falta_dia">Aluno faltou no dia</SelectItem>
+                    <SelectItem value="faltas_consecutivas">Faltas consecutivas</SelectItem>
+                    <SelectItem value="horario_fixo">Horário fixo (aviso agendado)</SelectItem>
+                    <SelectItem value="manual">Somente disparo manual</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-slate-600 flex justify-between items-center mb-1">
-                  Mensagem Automática
-                  <AjudaVariaveis vars={['nome', 'data']} />
-                </label>
-                <div className="relative">
-                  <Textarea 
-                    value={templateFaltaDiaria}
-                    onChange={(e) => setTemplateFaltaDiaria(e.target.value)}
-                    className="min-h-[100px] text-sm pr-10 resize-none bg-white"
-                    placeholder="Olá! Sentimos a falta do {nome} hoje ({data}). Esperamos que esteja tudo bem."
-                    disabled={!autoFaltaDiaria}
+              <div className="space-y-1.5">
+                <Label>Destino</Label>
+                <Select
+                  value={form.destino_tipo}
+                  onValueChange={(v) =>
+                    setForm((f) => ({
+                      ...f,
+                      destino_tipo: v as CustomAutomationDestino,
+                      destino_id: '',
+                      destino_nome: '',
+                    }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="responsavel">Responsável do aluno</SelectItem>
+                    <SelectItem value="turma">Turma específica</SelectItem>
+                    <SelectItem value="grupo_whatsapp">Grupo do WhatsApp</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {form.destino_tipo === 'turma' && (
+              <div className="space-y-1.5">
+                <Label>Selecione a turma</Label>
+                <Select
+                  value={form.destino_id}
+                  onValueChange={(v) => setForm((f) => ({ ...f, destino_id: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Escolha uma turma..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {turmas.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.nome} ({t.alunos_com_telefone} com tel.)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {form.destino_tipo === 'grupo_whatsapp' && (
+              <div className="space-y-1.5">
+                <Label>Selecione o grupo do WhatsApp</Label>
+                <Select
+                  value={form.destino_id}
+                  onValueChange={(v) => setForm((f) => ({ ...f, destino_id: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Escolha um grupo..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {grupos.map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {form.gatilho !== 'manual' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="auto-horario">Horário de disparo</Label>
+                  <Input
+                    id="auto-horario"
+                    type="time"
+                    value={form.horario}
+                    onChange={(e) => setForm((f) => ({ ...f, horario: e.target.value }))}
                   />
-                  <div className="absolute right-2 top-2">
-                     <AssistenteIABtn
-                        currentText={templateFaltaDiaria} 
-                        onApply={(text) => setTemplateFaltaDiaria(text)} 
-                        disabled={!autoFaltaDiaria}
-                     />
-                  </div>
                 </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Card 2: Faltas Consecutivas */}
-        <Card className={`border-l-4 transition-colors ${autoConsecutiva ? 'border-l-red-500 bg-white' : 'border-l-slate-300 bg-slate-50/50'}`}>
-          <CardHeader className="pb-3">
-             <div className="flex justify-between items-center mb-1">
-              <Badge variant={autoConsecutiva ? 'destructive' : 'secondary'} className={autoConsecutiva ? 'bg-red-100 text-red-700 hover:bg-red-200' : ''}>
-                {autoConsecutiva ? '🔴 ATIVA URGENTE' : '⚪ INATIVA'}
-              </Badge>
-              <Switch checked={autoConsecutiva} onCheckedChange={setAutoConsecutiva} />
-            </div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <AlertTriangle className={`h-5 w-5 ${autoConsecutiva ? 'text-red-500' : 'text-slate-400'}`} />
-              Alerta de Risco (Consecutivas)
-            </CardTitle>
-            <CardDescription>
-              Escalação automática após 3+ faltas seguidas do aluno sem justificativa.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="transition-colors">
-              <div className="bg-red-50 border-red-100 border rounded-md p-3 mb-4 flex gap-2">
-                  <CalendarDays className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
-                 <p className="text-xs text-red-700">O sistema avaliará diariamente as constâncias e mandará esta mensagem se o teto de 3 for atingido, apenas 1 vez por período de crise.</p>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-600 flex justify-between items-center mb-1">
-                  Mensagem Automática
-                  <AjudaVariaveis vars={['responsavel', 'nome', 'faltas', 'data']} />
-                </label>
-                <div className="relative">
-                  <Textarea 
-                    value={templateConsecutiva}
-                    onChange={(e) => setTemplateConsecutiva(e.target.value)}
-                    className="min-h-[100px] text-sm pr-10 resize-none bg-white"
-                    placeholder="Olá {responsavel}, o aluno {nome} chegou a {faltas} faltas consecutivas. Isto é um evento de risco."
-                    disabled={!autoConsecutiva}
-                  />
-                  <div className="absolute right-2 top-2">
-                     <AssistenteIABtn
-                        currentText={templateConsecutiva} 
-                        onApply={(text) => setTemplateConsecutiva(text)} 
-                        disabled={!autoConsecutiva}
-                     />
+                {form.gatilho === 'faltas_consecutivas' && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="auto-min-faltas">Mínimo de faltas seguidas</Label>
+                    <Input
+                      id="auto-min-faltas"
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={form.min_faltas}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, min_faltas: Number(e.target.value) || 2 }))
+                      }
+                    />
                   </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-      </div>
-
-      {/* =============================================== */}
-      {/* Card 3: BUSCA ATIVA — Full width */}
-      {/* =============================================== */}
-      <Card className="border-l-4 border-l-emerald-500 bg-white">
-        <CardHeader className="pb-3">
-          <div className="flex justify-between items-center mb-1">
-            <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
-              {grupoBuscaAtivaId ? '🟢 GRUPO CONFIGURADO' : '⚪ SEM GRUPO'}
-            </Badge>
-            <div className="flex items-center gap-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={loadGroups} 
-                disabled={loadingGroups || !isConnected}
-                className="min-h-10 text-sm"
-              >
-                <RefreshCw className={`h-3 w-3 mr-1 ${loadingGroups ? 'animate-spin' : ''}`} />
-                Atualizar Grupos
-              </Button>
-            </div>
-          </div>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Search className="h-5 w-5 text-emerald-600" />
-            Busca Ativa — Alerta em Grupo
-          </CardTitle>
-          <CardDescription>
-            Configure o grupo do WhatsApp onde os alertas de Busca Ativa serão enviados (equipe pedagógica, coordenação, etc). O cron das 21:00 e o botão manual usam este grupo.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Left: Group selector */}
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-600 block mb-1.5">
-                  Grupo do WhatsApp para Busca Ativa
-                </label>
-                {!isConnected ? (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-700 text-xs flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    Conecte o WhatsApp para carregar os grupos.
-                  </div>
-                ) : (
-                  <Select value={grupoBuscaAtivaId} onValueChange={setGrupoBuscaAtivaId}>
-                    <SelectTrigger className="h-11">
-                      <SelectValue placeholder="Selecione o grupo da Busca Ativa...">
-                        {selectedGroupName ? (
-                          <span className="flex items-center gap-2">
-                            <Users className="h-4 w-4 text-emerald-500" />
-                            {selectedGroupName}
-                          </span>
-                        ) : 'Selecione o grupo da Busca Ativa...'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="max-h-[300px]">
-                      {loadingGroups ? (
-                        <div className="flex items-center justify-center py-4 text-sm text-slate-400">
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Carregando grupos...
-                        </div>
-                      ) : whatsappGroups.length === 0 ? (
-                        <div className="py-4 px-3 text-center text-sm text-slate-400">
-                          Nenhum grupo encontrado.
-                        </div>
-                      ) : (
-                        whatsappGroups.map(g => (
-                          <SelectItem key={g.id} value={g.id}>
-                            <span className="flex items-center gap-2">
-                              <Users className="h-3 w-3 text-slate-400" />
-                              {g.name}
-                              <span className="ml-1 text-xs text-slate-600">({g.participants} membros)</span>
-                            </span>
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
                 )}
               </div>
+            )}
 
-              {/* Manual dispatch button */}
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <Shield className="h-4 w-4 text-emerald-600" />
-                  <span className="text-sm font-bold text-emerald-800">Disparo Manual</span>
-                </div>
-                <p className="text-xs text-emerald-700">
-                  Envie agora mesmo o resumo de faltas do dia no grupo da Busca Ativa. O relatório inclui todos os faltosos agrupados por turma, com destaque aos alunos com 3+ faltas consecutivas.
-                </p>
-                <Button
-                  onClick={handleSendBuscaAtivaNow}
-                  disabled={sendingBuscaAtiva || !isConnected || (!grupoBuscaAtivaId && !config?.grupo_busca_ativa_id)}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 shadow-sm"
-                >
-                  {sendingBuscaAtiva ? (
-                    <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Enviando Alerta...</>
-                  ) : (
-                    <><Send className="h-5 w-5 mr-2" /> Enviar Alerta no Grupo Agora</>
-                  )}
-                </Button>
-              </div>
-            </div>
-
-            {/* Right: Escalation template */}
-            <div>
-              <label className="text-xs font-semibold text-slate-600 flex justify-between items-center mb-1.5">
-                Mensagem de Escalação Individual (Responsáveis)
-                <AjudaVariaveis vars={['responsavel', 'nome', 'faltas', 'data']} />
-              </label>
-              <div className="relative">
-                <Textarea 
-                  value={templateEscalacao}
-                  onChange={(e) => setTemplateEscalacao(e.target.value)}
-                  className="min-h-[140px] text-sm pr-10 resize-none bg-white"
-                  placeholder="Prezado(a) {responsavel}, o(a) aluno(a) {nome} acumula {faltas} faltas consecutivas sem justificativa. É fundamental que nos informe o motivo para que possamos acionar a Busca Ativa."
-                />
-                <div className="absolute right-2 top-2">
-                  <AssistenteIABtn 
-                    currentText={templateEscalacao} 
-                    onApply={(text) => setTemplateEscalacao(text)} 
-                  />
+            {form.gatilho !== 'manual' && (
+              <div className="space-y-1.5">
+                <Label>Dias da semana</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {DIAS_SEMANA.map((d) => {
+                    const active = form.dias_semana.includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => toggleDia(d.value)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                          active
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="bg-slate-50 border rounded-md p-3 mt-3 flex gap-2">
-                <CalendarDays className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
-                <p className="text-xs text-slate-600">
-                  O cron das <strong>21:00</strong> enviará esta mensagem diretamente aos responsáveis de alunos com 3+ faltas consecutivas quando não houver contato recente da Busca Ativa.
-                </p>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="auto-msg">Mensagem</Label>
+                <div className="flex flex-wrap gap-1">
+                  {VARIAVEIS.map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() =>
+                        setForm((f) => ({
+                          ...f,
+                          mensagem_template: `${f.mensagem_template}${f.mensagem_template.endsWith(' ') ? '' : ' '}${v}`,
+                        }))
+                      }
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-100 text-slate-700 font-mono"
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <Textarea
+                id="auto-msg"
+                rows={4}
+                value={form.mensagem_template}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, mensagem_template: e.target.value }))
+                }
+                placeholder="Digite o texto que o bot vai enviar..."
+              />
             </div>
           </div>
-        </CardContent>
-      </Card>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {editingId ? 'Salvar Alterações' : 'Criar Automação'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
-}
-
-function QueueMetric({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: number;
-}) {
-  return (
-    <div className="rounded-lg border border-white/10 bg-white/5 p-3">
-      <div className="flex items-center gap-1.5 text-xs text-slate-400">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <p className="mt-1 text-xl font-bold tabular-nums text-white">{value}</p>
-    </div>
-  );
-}
-
-// ---------------------------
-// Helpers para as Caixas de Texto
-// ---------------------------
-function AjudaVariaveis({ vars }: { vars: string[] }) {
-    return (
-        <span className="text-xs font-normal text-slate-600">
-            Pode usar: {vars.map(v => `{${v}}`).join(', ')}
-        </span>
-    )
-}
-
-function AssistenteIABtn({
-    currentText,
-    onApply,
-    disabled = false,
-}: {
-    currentText: string,
-    onApply: (t: string) => void,
-    disabled?: boolean,
-}) {
-    return (
-        <AiMessageGenerator 
-            isModal={true}
-            triggerButton={
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    className="rounded-full text-violet-600 hover:bg-violet-100"
-                    title="Melhorar texto com IA"
-                    aria-label="Melhorar texto com inteligência artificial"
-                    disabled={disabled}
-                >
-                    <Sparkles className="h-4 w-4" />
-                </Button>
-            }
-            onSelectMessage={onApply}
-        />
-    )
 }

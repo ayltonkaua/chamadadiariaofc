@@ -271,3 +271,36 @@ export interface ContactInfo {
     primeiro_contato: string | null;
 }
 
+
+// =====================
+// Custom Automations (User-defined)
+// =====================
+
+export type CustomAutomationGatilho =
+    | 'horario_fixo'
+    | 'falta_dia'
+    | 'faltas_consecutivas'
+    | 'manual';
+
+export type CustomAutomationDestino =
+    | 'responsavel'
+    | 'grupo_whatsapp'
+    | 'turma';
+
+export interface WhatsAppCustomAutomation {
+    id: string;
+    escola_id: string;
+    nome: string;
+    ativo: boolean;
+    gatilho: CustomAutomationGatilho;
+    destino_tipo: CustomAutomationDestino;
+    destino_id: string | null;
+    destino_nome: string | null;
+    horario: string | null;
+    dias_semana: number[];
+    min_faltas: number | null;
+    mensagem_template: string;
+    ultimo_disparo: string | null;
+    created_at: string;
+    updated_at: string;
+}
