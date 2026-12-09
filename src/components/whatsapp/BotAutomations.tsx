@@ -22,11 +22,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  BookOpen,
   Clock,
   Loader2,
   Pencil,
   Play,
   Plus,
+  Save,
   Trash2,
   Users,
   Zap,
@@ -104,6 +106,8 @@ const INITIAL_FORM: FormState = {
 
 export default function BotAutomations({
   config,
+  savingConfig,
+  onSaveConfig,
   isConnected,
   escolaId,
 }: BotAutomationsProps) {
@@ -111,6 +115,21 @@ export default function BotAutomations({
   const [loading, setLoading] = useState(true);
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [grupos, setGrupos] = useState<WhatsAppGroup[]>([]);
+  const [conhecimentoEscola, setConhecimentoEscola] = useState(
+    config?.conhecimento_escola || '',
+  );
+
+  useEffect(() => {
+    setConhecimentoEscola(config?.conhecimento_escola || '');
+  }, [config?.conhecimento_escola]);
+
+  const handleSaveConhecimento = async () => {
+    try {
+      await onSaveConfig({ conhecimento_escola: conhecimentoEscola.trim() });
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao salvar base de conhecimento.');
+    }
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -432,6 +451,49 @@ export default function BotAutomations({
           ))}
         </div>
       )}
+
+      <Card className="border-slate-200 bg-white shadow-none">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2 text-slate-800">
+                <BookOpen className="h-4 w-4 text-indigo-600" />
+                Base de Conhecimento do Agente IA (FAQ da Escola)
+              </CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Informações que o assistente do WhatsApp usa para responder dúvidas gerais dos responsáveis (horários, fardamento, documentos, calendário e avisos).
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => void handleSaveConhecimento()}
+              disabled={savingConfig}
+              className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+            >
+              {savingConfig ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Salvar Base
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Textarea
+            value={conhecimentoEscola}
+            onChange={(e) => setConhecimentoEscola(e.target.value)}
+            rows={5}
+            placeholder={
+              'Ex.:\n- Horários: Manhã 07:30 às 12:00 | Tarde 13:00 às 17:30 | Noite 18:30 às 22:00\n- Secretaria: atendimento presencial de segunda a sexta, 08:00 às 17:00\n- Fardamento obrigatório: farda da rede estadual e calçado fechado\n- Declaração de matrícula: pronta em até 2 dias úteis na secretaria\n- Reunião de pais: 20/05 às 16h no auditório'
+            }
+            className="text-sm"
+          />
+          <p className="text-[11px] text-slate-500">
+            O agente já consulta automaticamente faltas (SIEPE e chamada), boletim, benefícios e se há aula hoje. Use este espaço para regras e avisos internos da escola.
+          </p>
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="sm:max-w-lg">

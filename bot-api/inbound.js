@@ -23,6 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const { transcribeAudio, hasFastCloudTranscriber } = require('./utils/audioTranscriber');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { runConversationalAgent } = require('./agent/agentEngine');
 
 // ═══════════════════════════════════════════════
 // Mapa LID → Telefone real persistido em disco (sobrevive a restarts)
@@ -215,10 +216,12 @@ function setupInboundListener(sock, escolaId) {
                     if (result && result.text) {
                         textContent = result.text;
                         console.log(`🎤 [INBOUND] Áudio transcrito (${result.duration}s): "${textContent.substring(0, 80)}..."`);
-                        // Confirmar transcrição ao usuário
-                        await sock.sendMessage(msg.key.remoteJid, { 
-                            text: `🎤 _Entendi:_ "${textContent.length > 200 ? textContent.substring(0, 200) + '...' : textContent}"` 
-                        }, { quoted: msg });
+                        // Só ecoa transcrição se estiver no fallback lento local; no Groq o agente já responde de forma natural em ~1s
+                        if (!hasFastCloudTranscriber()) {
+                            await sock.sendMessage(msg.key.remoteJid, { 
+                                text: `🎤 _Entendi:_ "${textContent.length > 200 ? textContent.substring(0, 200) + '...' : textContent}"` 
+                            }, { quoted: msg });
+                        }
                     } else {
                         await sock.sendMessage(msg.key.remoteJid, { 
                             text: '😅 Não consegui entender o áudio. Poderia enviar por texto, por favor?' 
@@ -331,8 +334,29 @@ async function processIncomingMessage(escolaId, phoneString, textContent, replyF
         return;
     }
 
-    // ═══ PASSO 3: Classificar intenção via IA ═══
-    console.log(`🧠 [INBOUND] [${escolaId.substring(0,8)}] Classificando intenção para ${sessionKey.slice(-8)}...`);
+    // ═══ PASSO 3: Agente Conversacional IA v3 (Memória + Tool Calling) ═══
+    const effectiveMessage = (textContent || '').trim() || mediaFallbackText || '';
+    if (effectiveMessage) {
+        console.log(`🤖 [INBOUND] [${escolaId.substring(0,8)}] Acionando Agente Conversacional para ${sessionKey.slice(-8)}...`);
+        try {
+            const agentReply = await runConversationalAgent({
+                escolaId,
+                sessionKey,
+                phoneCom9,
+                phoneSem9,
+                userMessage: effectiveMessage,
+            });
+            if (agentReply) {
+                await replyFn(agentReply);
+                return;
+            }
+        } catch (agentErr) {
+            console.error(`❌ [INBOUND] [${escolaId.substring(0,8)}] Erro no Agente Conversacional (caindo para fallback):`, agentErr.message);
+        }
+    }
+
+    // ═══ PASSO 4 (Fallback): Classificar intenção via IA legada ═══
+    console.log(`🧠 [INBOUND] [${escolaId.substring(0,8)}] Fallback: classificando intenção para ${sessionKey.slice(-8)}...`);
     
     const classification = await classifyIntent(textContent);
 
@@ -340,7 +364,7 @@ async function processIncomingMessage(escolaId, phoneString, textContent, replyF
         return await executeIntent(classification, escolaId, sessionKey, phoneCom9, phoneSem9, textContent, mediaFallbackText, replyFn, sock);
     }
 
-    // ═══ PASSO 4: IA não entendeu → Mensagem amigável com menu fallback ═══
+    // ═══ PASSO 5 (Fallback final): Menu amigável ═══
     console.log(`📋 [INBOUND] [${escolaId.substring(0,8)}] Fallback: exibindo ajuda para ${sessionKey.slice(-8)}`);
     setSession(sessionKey, { 
         stage: 'WAIT_URA_CHOICE', 

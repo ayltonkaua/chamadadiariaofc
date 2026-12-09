@@ -24,6 +24,7 @@ export interface WhatsAppBotConfig {
     ativo: boolean;
     tem_aula_hoje: boolean;     // NOVO CAMPO
     motivo_sem_aula: string;    // NOVO CAMPO
+    conhecimento_escola?: string | null;
     created_at: string;
     updated_at: string;
 }

@@ -238,7 +238,8 @@ export const whatsappBotService = {
             'ativo' | 'auto_falta_diaria' | 'auto_consecutiva' | 'auto_mensal' | 'horario_falta_diaria' |
             'grupos_favoritos' | 'tem_aula_hoje' | 'motivo_sem_aula' |
             'auto_falta_imediata' | 'falta_imediata_tolerancia_min' |
-            'horario_silencioso_inicio' | 'horario_silencioso_fim' | 'limite_mensagens_aluno_dia'
+            'horario_silencioso_inicio' | 'horario_silencioso_fim' | 'limite_mensagens_aluno_dia' |
+            'conhecimento_escola'
         >>
     ): Promise<WhatsAppBotConfig> {
         const existing = await whatsappBotService.getConfig(escolaId);

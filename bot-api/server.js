@@ -18,7 +18,6 @@ const { autoStartSessions } = require('./whatsapp');
 
 const manualRoutes = require('./routes/manual');
 const alertRoutes = require('./routes/alerts');
-const automationQueueRoutes = require('./routes/automationQueue');
 const { router: customAutomationsRoutes } = require('./routes/customAutomations');
 
 const app = express();
@@ -190,7 +189,6 @@ app.use(escolaIdMiddleware);
 
 app.use('/', manualRoutes);
 app.use('/', alertRoutes);
-app.use('/', automationQueueRoutes);
 app.use('/', customAutomationsRoutes);
 
 // =====================
