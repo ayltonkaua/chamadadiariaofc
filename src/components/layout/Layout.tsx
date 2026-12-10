@@ -22,8 +22,10 @@ const Layout: React.FC<LayoutProps> = ({ children, showSidebar = true }) => {
 
   if (loadingUser) {
     return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <p className="text-slate-500 animate-pulse">Carregando sistema...</p>
+      <div className="flex h-screen w-full items-center justify-center bg-surface">
+        <p className="font-label text-label-lg text-on-surface-variant animate-pulse">
+          Carregando sistema...
+        </p>
       </div>
     );
   }
@@ -40,7 +42,7 @@ const Layout: React.FC<LayoutProps> = ({ children, showSidebar = true }) => {
 
   // Layout Padrão (Aluno / Público)
   return (
-    <div className={`min-h-screen bg-gray-50 ${shouldShowMobileNav ? 'pb-20 sm:pb-0' : ''}`}>
+    <div className={`min-h-screen bg-surface ${shouldShowMobileNav ? 'pb-20 sm:pb-0' : ''}`}>
       <main className="h-full overflow-y-auto">
         {children}
       </main>

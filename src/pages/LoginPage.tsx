@@ -23,16 +23,7 @@ const LoginPage: React.FC = () => {
     }
   }
 
-  return (
-    <div>
-      <Login />
-      <div className="flex justify-center mt-2">
-        <p className="text-sm text-gray-700">
-          Entre em contato com a secretaria se não conseguir acessar.
-        </p>
-      </div>
-    </div>
-  );
+  return <Login />;
 };
 
 export default LoginPage;

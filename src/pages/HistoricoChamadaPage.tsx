@@ -16,33 +16,39 @@ const HistoricoChamadaPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-6">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="flex items-center mb-6">
-          <Button variant="ghost" className="mr-2" onClick={voltar}>
-            <ArrowLeft size={18} />
+    <div className="app-page max-w-6xl">
+      <div className="app-page-header sm:items-center">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={voltar} aria-label="Voltar para Página Inicial">
+            <ArrowLeft size={20} />
           </Button>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Histórico de Chamadas{turma ? ` - ${turma.nome}` : ""}
-          </h1>
+          <div>
+            <p className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+              Turmas / Histórico
+            </p>
+            <h1 className="font-headline text-headline-md text-on-surface sm:text-headline-lg">
+              Histórico de Chamadas
+              {turma && <span className="text-primary-container"> · {turma.nome}</span>}
+            </h1>
+          </div>
         </div>
-
-        <div className="bg-white rounded-xl shadow-md p-6 mb-6">
-          {loading ? (
-            <div className="text-center py-10 text-gray-500">
-              Carregando dados...
-            </div>
-          ) : (
-            <TabelaChamadas 
-              historico={historico} 
-              onEditarChamada={editarChamada}
-              onExcluirChamada={excluirChamada}
-            />
-          )}
-        </div>
-
-        <EstatisticasChamada historico={historico} />
       </div>
+
+      <div className="app-section p-4 sm:p-6">
+        {loading ? (
+          <div className="py-10 text-center font-body text-body-md text-on-surface-variant">
+            Carregando dados...
+          </div>
+        ) : (
+          <TabelaChamadas
+            historico={historico}
+            onEditarChamada={editarChamada}
+            onExcluirChamada={excluirChamada}
+          />
+        )}
+      </div>
+
+      <EstatisticasChamada historico={historico} />
     </div>
   );
 };

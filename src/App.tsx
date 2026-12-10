@@ -19,6 +19,7 @@ import Dashboard from "@/pages/Dashboard";
 import StudentQueryPage from "@/pages/StudentQueryPage";
 import NotFound from "@/pages/NotFound";
 import Index from "@/pages/Index";
+import PrivacyPolicyPage from "@/pages/PrivacyPolicyPage";
 import RegisterPage from "@/pages/RegisterPage";
 import ChamadaPage from "@/pages/ChamadaPage";
 import GerenciarAlunosPage from "@/pages/GerenciarAlunosPage";
@@ -97,7 +98,7 @@ const OfflineBanner = () => {
   if (!isOffline) return null;
 
   return (
-    <div className="bg-yellow-500 text-white text-center py-2 text-sm font-bold fixed top-0 left-0 right-0 z-[100] animate-in slide-in-from-top">
+    <div className="fixed left-0 right-0 top-0 z-[100] border-b border-warning/20 bg-warning-container py-2 text-center font-label text-label-lg text-on-warning-container animate-in slide-in-from-top">
       Você está offline. As chamadas serão salvas localmente.
     </div>
   );
@@ -159,6 +160,7 @@ const App = () => {
                     <Route path="/portal-aluno" element={<RedirectPortalAluno />} />
                     <Route path="/portal-aluno/*" element={<RedirectPortalAluno />} />
                     <Route path="/" element={<Layout showSidebar={false}><Index /></Layout>} />
+                    <Route path="/privacidade" element={<Layout showSidebar={false}><PrivacyPolicyPage /></Layout>} />
                     <Route path="/login" element={<Layout showSidebar={false}><LoginPage /></Layout>} />
                     <Route path="/register" element={<Layout showSidebar={false}><RegisterPage /></Layout>} />
                     <Route path="/forgot-password" element={<Layout showSidebar={false}><ForgotPasswordPage /></Layout>} />

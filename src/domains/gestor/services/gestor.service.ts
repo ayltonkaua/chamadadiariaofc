@@ -1,6 +1,6 @@
 /**
  * Gestor (Admin Dashboard) Service
- * 
+ *
  * Business logic for management dashboard analytics.
  * Note: Uses type assertions for custom RPCs not in generated types.
  */
@@ -15,7 +15,6 @@ import type {
     AlunoFaltasConsecutivasData,
     UltimaObservacaoData,
     TurmaMetadata,
-    PresencaRecente,
     UltimaPresenca,
     FrequenciaDisciplinaData,
     FaltasDiaSemanaData,
@@ -24,9 +23,6 @@ import type {
 
 const log = logger.child('GestorService');
 
-/**
- * Helper function to call RPC with type coercion and error handling.
- */
 async function safeCallRpc(name: string, params?: Record<string, unknown>) {
     try {
         const result = await (supabase.rpc as (name: string, params?: Record<string, unknown>) => ReturnType<typeof supabase.rpc>)(name, params);
@@ -38,14 +34,10 @@ async function safeCallRpc(name: string, params?: Record<string, unknown>) {
 }
 
 export const gestorService = {
-    /**
-     * Gets all dashboard data in parallel
-     */
     async getDashboardData(escolaId: string, filtroAnoLetivoId?: string): Promise<DashboardGestorData> {
         log.info('Loading dashboard data', { escolaId, filtroAnoLetivoId });
 
-        // Safe RPC calls with error handling
-        const kpiPromise = safeCallRpc('get_escola_kpis', { 
+        const kpiPromise = safeCallRpc('get_escola_kpis', {
             _escola_id: escolaId,
             _ano_letivo_id: filtroAnoLetivoId ? filtroAnoLetivoId : null
         });
@@ -54,9 +46,8 @@ export const gestorService = {
             p_escola_id: escolaId,
             p_ano_letivo_id: filtroAnoLetivoId ? filtroAnoLetivoId : null
         });
-        // Alunos em risco: Limite de 5 faltas (ajuste conforme regra da escola)
-        const riscoPromise = safeCallRpc('get_alunos_em_risco_anual', { 
-            limite_faltas: 5, 
+        const riscoPromise = safeCallRpc('get_alunos_em_risco_anual', {
+            limite_faltas: 5,
             _escola_id: escolaId,
             _ano_letivo_id: filtroAnoLetivoId ? filtroAnoLetivoId : null
         });
@@ -67,9 +58,7 @@ export const gestorService = {
             p_ano_letivo_id: filtroAnoLetivoId ? filtroAnoLetivoId : null
         });
 
-        // Direct Supabase queries
         const turmasPromise = supabase.from('turmas').select('id, nome, turno').eq('escola_id', escolaId).order('nome');
-        // Server-side day-of-week aggregation (avoids JS timezone bugs)
         const faltasDiaSemanaPromise = safeCallRpc('get_faltas_por_dia_semana', {
             _escola_id: escolaId,
             _dias: 15,
@@ -98,7 +87,6 @@ export const gestorService = {
             freqPromise
         ]);
 
-        // Log errors for debugging
         if (kpiRes.error) log.warn('get_escola_kpis failed', { error: String(kpiRes.error) });
         if (comparativoResult.error) log.warn('get_comparativo_turmas failed', { error: String(comparativoResult.error) });
         if (turmasListRes.error) log.warn('turmas query failed', { error: String(turmasListRes.error) });
@@ -116,9 +104,6 @@ export const gestorService = {
         };
     },
 
-    /**
-     * Gets last attendances for a specific student
-     */
     async getUltimasPresencasAluno(alunoId: string): Promise<UltimaPresenca[]> {
         log.debug('Getting ultimas presencas', { alunoId });
 
@@ -134,12 +119,9 @@ export const gestorService = {
         return ((data as unknown as UltimaPresenca[]) ?? []).slice(0, 3);
     },
 
-    /**
-     * Gets last attendances for multiple students in batch (eliminates N+1)
-     */
     async getUltimasPresencasBatch(alunoIds: string[]): Promise<Map<string, UltimaPresenca[]>> {
         if (!alunoIds.length) return new Map();
-        
+
         const { data, error } = await safeCallRpc('get_ultimas_presencas_batch', {
             p_aluno_ids: alunoIds
         });
@@ -160,13 +142,17 @@ export const gestorService = {
 
     /**
      * Resumo mensal de chamadas para exportação
+     * - Paginado em lotes de 1.000 linhas (evita o limite silencioso do Supabase)
+     * - Separa faltas justificadas (atestados aprovados) de faltas não justificadas
      */
     async getResumoMensal(escolaId: string, anoLetivoId?: string | null): Promise<{
         mesBase: string;
         mes: string;
         chamadasRealizadas: number;
         totalPresencas: number;
+        totalFaltasJustificadas: number;
         totalFaltas: number;
+        taxaPresenca: number;
         percentualFaltas: number;
     }[]> {
         log.debug('Getting resumo mensal', { escolaId, anoLetivoId });
@@ -186,30 +172,53 @@ export const gestorService = {
             }
         }
 
-        let query = supabase
-            .from('presencas')
-            .select('data_chamada, presente, falta_justificada, turma_id')
-            .eq('escola_id', escolaId);
+        const PAGE_SIZE = 1000;
+        const MAX_PAGES = 50;
+        const allRows: Array<{
+            data_chamada: string | null;
+            presente: boolean | null;
+            falta_justificada: boolean | null;
+            turma_id: string | null;
+        }> = [];
 
-        if (dataInicio) query = query.gte('data_chamada', dataInicio);
-        if (dataFim) query = query.lte('data_chamada', dataFim);
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const from = page * PAGE_SIZE;
+            const to = from + PAGE_SIZE - 1;
 
-        const { data, error } = await query;
-        if (error || !data) {
-            log.error('Failed to fetch presencas for resumo', { error: String(error) });
-            return [];
+            let query = supabase
+                .from('presencas')
+                .select('data_chamada, presente, falta_justificada, turma_id')
+                .eq('escola_id', escolaId)
+                .order('data_chamada', { ascending: true })
+                .range(from, to);
+
+            if (dataInicio) query = query.gte('data_chamada', dataInicio);
+            if (dataFim) query = query.lte('data_chamada', dataFim);
+
+            const { data, error } = await query;
+            if (error) {
+                log.error('Failed to fetch presencas for resumo', { error: String(error), page });
+                break;
+            }
+            if (!data || data.length === 0) break;
+
+            allRows.push(...data);
+            if (data.length < PAGE_SIZE) break;
         }
 
-        const mapByMonth = new Map<string, { presencas: number, faltas: number, rollCalls: Set<string> }>();
+        if (allRows.length === 0) return [];
+
+        const mapByMonth = new Map<
+            string,
+            { presencas: number; justificadas: number; faltasNaoJustificadas: number; rollCalls: Set<string> }
+        >();
         const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
-        for (const p of data) {
+        for (const p of allRows) {
             let mesBase = '';
             let dataLocalStr = '';
 
             if (p.data_chamada && p.data_chamada.includes('T')) {
-                // É ISO timestamp vindo do DB. Força conversão exata para UTC-3 (America/Sao_Paulo)
-                // independente da máquina (Node ou Browser) estar em UTC ou outro fuso.
                 const d = new Date(p.data_chamada);
                 const spTime = new Intl.DateTimeFormat('en-US', {
                     timeZone: 'America/Sao_Paulo',
@@ -217,23 +226,33 @@ export const gestorService = {
                     month: '2-digit',
                     day: '2-digit'
                 }).format(d);
-                // spTime template is "MM/DD/YYYY" using en-US
                 const [mes, dia, ano] = spTime.split('/');
                 mesBase = `${ano}-${mes}`;
                 dataLocalStr = `${ano}-${mes}-${dia}`;
             } else if (p.data_chamada) {
-                // É apenas data (yyyy-MM-dd) que já está formatada correta
                 mesBase = p.data_chamada.substring(0, 7);
                 dataLocalStr = p.data_chamada;
             }
 
+            if (!mesBase) continue;
+
             if (!mapByMonth.has(mesBase)) {
-                mapByMonth.set(mesBase, { presencas: 0, faltas: 0, rollCalls: new Set() });
+                mapByMonth.set(mesBase, {
+                    presencas: 0,
+                    justificadas: 0,
+                    faltasNaoJustificadas: 0,
+                    rollCalls: new Set(),
+                });
             }
             const agg = mapByMonth.get(mesBase)!;
-            if (p.presente) agg.presencas++;
-            else agg.faltas++;
-            
+            if (p.presente) {
+                agg.presencas++;
+            } else if (p.falta_justificada) {
+                agg.justificadas++;
+            } else {
+                agg.faltasNaoJustificadas++;
+            }
+
             if (p.turma_id && dataLocalStr) {
                 agg.rollCalls.add(`${dataLocalStr}_${p.turma_id}`);
             }
@@ -244,24 +263,29 @@ export const gestorService = {
             .map(([mesBase, agg]) => {
                 const [ano, mes] = mesBase.split('-');
                 const mesNum = parseInt(mes, 10);
-                const totalRegistros = agg.presencas + agg.faltas;
-                const percentualFaltas = totalRegistros > 0 ? (agg.faltas / totalRegistros) * 100 : 0;
+                const totalRegistros = agg.presencas + agg.justificadas + agg.faltasNaoJustificadas;
+                const taxaPresenca =
+                    totalRegistros > 0
+                        ? ((agg.presencas + agg.justificadas) / totalRegistros) * 100
+                        : 0;
+                const percentualFaltas =
+                    totalRegistros > 0 ? (agg.faltasNaoJustificadas / totalRegistros) * 100 : 0;
+
                 return {
                     mesBase,
-                    mes: `${monthNames[mesNum - 1]} ${ano}`,
+                    mes: `${monthNames[mesNum - 1] || mes}/${ano}`,
                     chamadasRealizadas: agg.rollCalls.size,
                     totalPresencas: agg.presencas,
-                    totalFaltas: agg.faltas,
-                    percentualFaltas
+                    totalFaltasJustificadas: agg.justificadas,
+                    totalFaltas: agg.faltasNaoJustificadas,
+                    taxaPresenca: Number(taxaPresenca.toFixed(1)),
+                    percentualFaltas: Number(percentualFaltas.toFixed(1)),
                 };
             });
 
         return result;
     },
 
-    /**
-     * Busca ativa resumo para alunos selecionados
-     */
     async getBuscaAtivaResumo(escolaId: string, alunoIds: string[]): Promise<Map<string, { contatado: boolean, ultimoContato?: string, totalContatos: number, ultimoStatus?: string, historico: any[] }>> {
         if (!alunoIds.length) return new Map();
 
@@ -282,7 +306,7 @@ export const gestorService = {
             const existing = map.get(row.aluno_id);
             const contatoConfirmado = row.resultado_contato !== 'WHATSAPP_ABERTO';
             if (!existing) {
-                map.set(row.aluno_id, { 
+                map.set(row.aluno_id, {
                     contatado: contatoConfirmado,
                     ultimoContato: row.created_at || row.data_contato,
                     totalContatos: 1,
@@ -298,9 +322,6 @@ export const gestorService = {
         return map;
     },
 
-    /**
-     * Gets escola KPIs only
-     */
     async getKpis(escolaId: string): Promise<KpiData | null> {
         const { data, error } = await safeCallRpc('get_escola_kpis', { _escola_id: escolaId });
 
@@ -312,9 +333,6 @@ export const gestorService = {
         return data as unknown as KpiData;
     },
 
-    /**
-     * Gets admin KPIs (pending items count)
-     */
     async getKpisAdmin(escolaId: string): Promise<KpiAdminData | null> {
         const { data, error } = await safeCallRpc('get_kpis_administrativos', { _escola_id: escolaId });
 

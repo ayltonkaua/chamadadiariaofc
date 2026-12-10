@@ -89,12 +89,12 @@ export default function DisciplinasPage() {
         <div className="app-page">
             <div className="app-page-header">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900">Disciplinas</h1>
-                    <p className="text-gray-500">Grade curricular para Boletins e Horários.</p>
+                    <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">Disciplinas</h1>
+                    <p className="mt-1 font-body text-body-md text-on-surface-variant">Grade curricular para Boletins e Horários.</p>
                 </div>
                 <Button
                     onClick={() => { setEditingItem(null); setIsDialogOpen(true); }}
-                    className="h-11 w-full gap-2 text-white shadow-sm hover:opacity-90 sm:w-auto"
+                    className="h-11 w-full gap-2 bg-primary-container text-on-primary hover:bg-primary sm:w-auto"
                     style={{ backgroundColor: config.cor_primaria || "#6D28D9" }}
                 >
                     <Plus className="h-4 w-4" /> Nova Disciplina

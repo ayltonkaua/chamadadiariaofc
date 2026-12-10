@@ -233,24 +233,28 @@ export default function BotWhatsAppPage() {
 
     return (
         <div className="app-page">
-            {/* Header Moderno */}
-            <div className="app-page-header">
+            {/* Header */}
+            <div className="app-page-header sm:items-center">
                 <div className="flex items-center gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-sm">
-                        <MessageCircle className="h-5 w-5 text-white" />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary">
+                        <MessageCircle className="h-5 w-5" />
                     </div>
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-slate-900">Bot WhatsApp</h1>
-                        <p className="text-sm text-slate-600">Atendimentos, comunicações e automações da escola</p>
+                        <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+                            Bot WhatsApp
+                        </h1>
+                        <p className="mt-0.5 font-body text-body-md text-on-surface-variant">
+                            Atendimentos, comunicações e automações da escola
+                        </p>
                     </div>
                 </div>
                 <div
                     role="status"
                     aria-live="polite"
-                    className={`inline-flex min-h-10 items-center gap-2 self-start sm:self-auto rounded-full border px-3 py-2 text-sm font-semibold ${
+                    className={`inline-flex min-h-10 items-center gap-2 self-start rounded-full border px-3.5 py-1.5 font-label text-label-md sm:self-auto ${
                         isConnected
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-rose-200 bg-rose-50 text-rose-800'
+                            ? 'border-success/30 bg-success-container text-on-success-container'
+                            : 'border-error/30 bg-error-container text-on-error-container'
                     }`}
                 >
                     {isConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
@@ -258,38 +262,38 @@ export default function BotWhatsAppPage() {
                 </div>
             </div>
 
-            {/* Navegação via Tabs Centralizadas */}
+            {/* Navegação via Tabs */}
             <Tabs defaultValue="dashboard" className="w-full">
                 <TabsList
                     aria-label="Navegação do módulo WhatsApp"
-                    className="sticky top-2 z-20 flex h-auto min-h-14 w-full justify-start gap-1 overflow-x-auto bg-white border border-slate-200 p-1.5 rounded-xl mb-4"
+                    className="sticky top-2 z-20 mb-4 flex h-auto min-h-14 w-full justify-start gap-1 overflow-x-auto rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5"
                 >
-                    <TabsTrigger value="dashboard" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <Bot className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="dashboard" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <Bot className="mr-2 h-4 w-4" />
                         Visão geral
                     </TabsTrigger>
-                    <TabsTrigger value="portal-tickets" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <MessageCircle className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="portal-tickets" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <MessageCircle className="mr-2 h-4 w-4" />
                         Portal
                     </TabsTrigger>
-                    <TabsTrigger value="justificativas" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <FileCheck2 className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="justificativas" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <FileCheck2 className="mr-2 h-4 w-4" />
                         Justificativas
                     </TabsTrigger>
-                    <TabsTrigger value="suporte" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <Headphones className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="suporte" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <Headphones className="mr-2 h-4 w-4" />
                         Atendimentos
                     </TabsTrigger>
-                    <TabsTrigger value="cadastro-responsavel" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <UserPlus className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="cadastro-responsavel" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <UserPlus className="mr-2 h-4 w-4" />
                         Responsáveis
                     </TabsTrigger>
-                    <TabsTrigger value="automations" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <Zap className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="automations" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <Zap className="mr-2 h-4 w-4" />
                         Automações
                     </TabsTrigger>
-                    <TabsTrigger value="campaigns" className="min-h-10 shrink-0 rounded-lg px-3 font-medium text-sm text-slate-600 data-[state=active]:bg-indigo-50 data-[state=active]:text-indigo-800 data-[state=active]:shadow-none">
-                        <Rocket className="w-4 h-4 mr-2" />
+                    <TabsTrigger value="campaigns" className="min-h-10 shrink-0 rounded-lg px-3 font-label text-label-md text-on-surface-variant data-[state=active]:bg-primary-soft data-[state=active]:text-on-primary-soft data-[state=active]:shadow-none">
+                        <Rocket className="mr-2 h-4 w-4" />
                         Campanhas
                     </TabsTrigger>
                 </TabsList>

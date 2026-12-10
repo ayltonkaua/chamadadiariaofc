@@ -430,22 +430,22 @@ export default function MapaAlunosPage() {
     }
 
     return (
-        <div className="flex flex-col h-[calc(100vh-100px)]">
+        <div className="flex h-[calc(100vh-100px)] flex-col overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest">
             {/* Header + Filters */}
-            <div className="px-4 py-3 bg-white border-b shadow-sm space-y-3">
+            <div className="space-y-3 border-b border-outline-variant/60 bg-surface-container-lowest px-4 py-3.5">
                 <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg flex items-center justify-center bg-gradient-to-br from-violet-600 to-indigo-600">
-                        <MapPin className="h-5 w-5 text-white" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-on-primary-soft">
+                        <MapPin className="h-5 w-5" />
                     </div>
                     <div>
-                        <h1 className="text-lg font-bold text-gray-800">Mapa de Alunos</h1>
-                        <p className="text-xs text-gray-500">Geolocalização e frequência escolar</p>
+                        <h1 className="font-headline text-title-lg text-on-surface">Mapa de Alunos</h1>
+                        <p className="font-body text-label-md text-on-surface-variant">Geolocalização e frequência escolar</p>
                     </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                     <Select value={turmaFiltro} onValueChange={setTurmaFiltro}>
-                        <SelectTrigger className="w-[180px] h-9 text-sm">
+                        <SelectTrigger className="h-9 w-[180px] text-sm">
                             <SelectValue placeholder="Filtrar por turma" />
                         </SelectTrigger>
                         <SelectContent>
@@ -457,7 +457,7 @@ export default function MapaAlunosPage() {
                     </Select>
 
                     <Select value={nivelFiltro} onValueChange={setNivelFiltro}>
-                        <SelectTrigger className="w-[180px] h-9 text-sm">
+                        <SelectTrigger className="h-9 w-[180px] text-sm">
                             <SelectValue placeholder="Nível de frequência" />
                         </SelectTrigger>
                         <SelectContent>
@@ -469,17 +469,17 @@ export default function MapaAlunosPage() {
                     </Select>
 
                     {/* Summary stats */}
-                    <div className="flex items-center gap-2 ml-auto text-sm">
+                    <div className="ml-auto flex items-center gap-2 text-sm tabular-nums">
                         <Badge variant="outline" className="gap-1">
                             <Users className="h-3 w-3" /> {statsResumo.total} alunos
                         </Badge>
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-100 gap-1">
+                        <Badge variant="success" className="gap-1">
                             <CircleDot className="h-3 w-3" /> {statsResumo.verdes}
                         </Badge>
-                        <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 gap-1">
+                        <Badge variant="warning" className="gap-1">
                             <CircleDot className="h-3 w-3" /> {statsResumo.amarelos}
                         </Badge>
-                        <Badge className="bg-red-100 text-red-700 hover:bg-red-100 gap-1">
+                        <Badge variant="destructive" className="gap-1">
                             <CircleDot className="h-3 w-3" /> {statsResumo.vermelhos}
                         </Badge>
                     </div>
@@ -487,7 +487,7 @@ export default function MapaAlunosPage() {
 
                 {/* Warning if school has no coordinates */}
                 {!escolaLat && (
-                    <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">
+                    <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-container/60 p-2.5 text-xs text-on-warning-container">
                         <AlertTriangle className="h-4 w-4 shrink-0" />
                         <span>A escola não tem localização cadastrada. Vá em <strong>Perfil da Escola</strong> e preencha o endereço para centralizar o mapa.</span>
                     </div>

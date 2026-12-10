@@ -4,12 +4,12 @@
 
 /* Variáveis CSS para o tema da escola */
 :root {
-  --escola-primary: #7c3aed;
-  --escola-secondary: #f3f4f6;
-  --escola-primary-light: #7c3aed20;
-  --escola-primary-lighter: #7c3aed10;
-  --escola-primary-dark: #7c3aeddd;
-  --escola-primary-darker: #7c3aedbb;
+  --escola-primary: #004687;
+  --escola-secondary: #F3F3FA;
+  --escola-primary-light: #00468720;
+  --escola-primary-lighter: #00468710;
+  --escola-primary-dark: #004687dd;
+  --escola-primary-darker: #004687bb;
 }
 
 /* Classes utilitárias para o tema da escola */
@@ -248,51 +248,47 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 240 100% 99%;
+    --foreground: 214 12% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 214 12% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 214 12% 11%;
 
-    --primary: 243 75% 59%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 209 100% 26%;
+    --primary-foreground: 0 0% 100%;
+    --primary-container: 212 71% 38%;
+    --primary-soft: 222 100% 96%;
+    --on-primary-soft: 209 100% 26%;
 
-    --secondary: 270 25% 54%;
+    --secondary: 245 64% 55%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 240 33% 96%;
+    --muted-foreground: 220 10% 29%;
 
-    --accent: 268 100% 95.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 222 100% 96%;
+    --accent-foreground: 209 100% 26%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 75% 42%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 239 84% 67%;
+    --border: 226 16% 79%;
+    --input: 226 16% 79%;
+    --ring: 212 71% 38%;
 
     --radius: 0.75rem;
 
-    --sidebar-background: 0 0% 98%;
-
-    --sidebar-foreground: 240 5.3% 26.1%;
-
-    --sidebar-primary: 240 5.9% 10%;
-
-    --sidebar-primary-foreground: 0 0% 98%;
-
-    --sidebar-accent: 240 4.8% 95.9%;
-
-    --sidebar-accent-foreground: 240 5.9% 10%;
-
-    --sidebar-border: 220 13% 91%;
-
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 220 10% 29%;
+    --sidebar-primary: 212 71% 38%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 33% 96%;
+    --sidebar-accent-foreground: 214 12% 11%;
+    --sidebar-border: 226 16% 79%;
+    --sidebar-ring: 212 71% 38%;
   }
 }
 
@@ -342,32 +338,32 @@
   }
 
   body {
-    @apply bg-slate-50 text-foreground antialiased;
+    @apply bg-surface text-on-surface font-body antialiased;
     min-width: 320px;
     text-rendering: optimizeLegibility;
   }
 
   :focus-visible {
-    outline: 3px solid #818cf8;
+    outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .app-page {
-    @apply mx-auto min-h-0 w-full max-w-[1600px] space-y-5 px-0 py-2 sm:space-y-6 sm:py-4;
+    @apply mx-auto min-h-0 w-full max-w-[1440px] space-y-5 px-0 py-1 sm:space-y-6 sm:py-2;
   }
 
   .app-page-header {
-    @apply flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:px-6;
+    @apply flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-surface-container-lowest px-5 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-start sm:justify-between sm:px-6;
   }
 
   .app-section {
-    @apply overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply overflow-hidden rounded-xl border border-slate-200/80 bg-surface-container-lowest shadow-[0_1px_2px_rgba(15,23,42,0.04)];
   }
 
   .app-kpi-grid {
-    @apply grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4;
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4;
   }
 
   .app-touch-target {
@@ -375,11 +371,11 @@
   }
 
   .app-table-wrap {
-    @apply overflow-x-auto rounded-xl border border-slate-200;
+    @apply overflow-x-auto rounded-xl border border-slate-200/80 bg-surface-container-lowest shadow-[0_1px_2px_rgba(15,23,42,0.03)];
   }
 
   .app-muted-panel {
-    @apply rounded-xl border border-slate-200 bg-slate-50/80;
+    @apply rounded-xl border border-slate-200/70 bg-surface-container-low/70;
   }
 }
 

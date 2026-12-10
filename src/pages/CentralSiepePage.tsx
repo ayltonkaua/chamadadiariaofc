@@ -13,17 +13,21 @@ export default function CentralSiepePage() {
 
   return (
     <main className="app-page max-w-7xl space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <CloudDownload className="h-6 w-6 text-indigo-600" />
-            Central SIEPE
-          </h1>
-          <p className="text-sm text-slate-500">
-            Todas as operações do SIEPE em um só lugar: importação de turmas, boletins e faltas em lote, histórico PDF, mapas e conciliação de atestados.
-          </p>
+      <div className="app-page-header lg:items-center">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
+            <CloudDownload className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+              Central SIEPE
+            </h1>
+            <p className="mt-1 font-body text-body-md text-on-surface-variant">
+              Todas as operações do SIEPE em um só lugar: importação de turmas, boletins e faltas em lote, histórico PDF, mapas e conciliação de atestados.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <SiepeSyncLoteModal onSuccess={handleSiepeSyncSuccess} />
           <SiepeImportTurmasModal onSuccess={handleSiepeSyncSuccess} />
           <SiepeHistoricoPdfModal />

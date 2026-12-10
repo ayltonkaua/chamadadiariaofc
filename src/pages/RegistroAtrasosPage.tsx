@@ -192,11 +192,19 @@ export default function RegistroAtrasosPage() {
 
   return (
     <div className="app-page max-w-6xl">
-      <div className="app-page-header">
-        <h1 className="text-2xl font-bold text-purple-700">Registro de Atrasos</h1>
+      <div className="app-page-header sm:items-center">
+        <div>
+          <p className="font-label text-label-sm uppercase tracking-[0.12em] text-primary-container">Acadêmico</p>
+          <h1 className="mt-1 font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+            Registro de Atrasos
+          </h1>
+          <p className="mt-1 font-body text-body-md text-on-surface-variant">
+            Registre entradas fora do horário e acompanhe o histórico de atrasos.
+          </p>
+        </div>
         <Link to="/dashboard">
           <Button variant="outline" className="flex gap-2">
-            <ArrowLeft size={18} /> Voltar ao Dashboard
+            <ArrowLeft size={18} /> Voltar ao Painel
           </Button>
         </Link>
       </div>
@@ -205,8 +213,8 @@ export default function RegistroAtrasosPage() {
         {/* Formulário de Registro */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 font-headline text-title-lg text-on-surface">
+              <Clock className="h-5 w-5 text-primary-container" />
               {editingRegistro ? "Editar Registro" : "Novo Registro de Atraso"}
             </CardTitle>
           </CardHeader>

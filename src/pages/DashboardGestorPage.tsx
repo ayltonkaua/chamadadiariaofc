@@ -81,33 +81,33 @@ const SummaryCard = ({
   if (loading) return <Skeleton className="h-32 w-full rounded-xl" />;
 
   const tones: Record<Tone, string> = {
-    indigo: 'bg-indigo-50 text-indigo-700',
-    emerald: 'bg-emerald-50 text-emerald-700',
-    amber: 'bg-amber-50 text-amber-700',
-    rose: 'bg-rose-50 text-rose-700',
+    indigo: 'bg-primary-soft text-on-primary-soft',
+    emerald: 'bg-success-container text-on-success-container',
+    amber: 'bg-warning-container text-on-warning-container',
+    rose: 'bg-error-container text-on-error-container',
   };
 
   return (
-    <Card className="border-slate-200 bg-white shadow-none">
+    <Card className="border-outline-variant/70 bg-surface-container-lowest shadow-none">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
-          <CardTitle className="text-sm font-semibold text-slate-700">{title}</CardTitle>
-          {status && <p className="mt-1 text-xs font-medium text-slate-500">{status}</p>}
+          <CardTitle className="font-label text-label-md text-on-surface-variant">{title}</CardTitle>
+          {status && <p className="mt-1 font-label text-label-sm text-outline">{status}</p>}
         </div>
-        <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', tones[tone])}>
+        <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg', tones[tone])}>
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="text-3xl font-bold tabular-nums tracking-tight text-slate-950">{value}</div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">{description}</p>
+        <div className="font-headline text-headline-lg tabular-nums tracking-tight text-on-surface">{value}</div>
+        <p className="mt-1.5 font-body text-label-md leading-relaxed text-on-surface-variant">{description}</p>
       </CardContent>
     </Card>
   );
 };
 
 const EmptyChart = ({ message }: { message: string }) => (
-  <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center text-sm text-slate-500">
+  <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-6 text-center font-body text-body-md text-on-surface-variant">
     {message}
   </div>
 );
@@ -116,7 +116,7 @@ export default function DashboardGestorPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { config } = useEscolaConfig();
-  const corPrimaria = config?.cor_primaria || '#4F46E5';
+  const corPrimaria = config?.cor_primaria || '#004687';
 
   const {
     kpis,
@@ -276,9 +276,9 @@ export default function DashboardGestorPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-slate-50">
-        <Loader2 className="h-10 w-10 animate-spin" style={{ color: corPrimaria }} />
-        <p className="font-medium text-slate-500" aria-live="polite">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-surface">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="font-body text-body-md text-on-surface-variant" aria-live="polite">
           {statusMsg}
         </p>
       </div>
@@ -290,18 +290,20 @@ export default function DashboardGestorPage() {
       <div className="app-page">
         <header className="app-page-header">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+            <p className="mb-1 font-label text-label-sm uppercase tracking-[0.14em] text-primary-container">
               Painel do gestor
             </p>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-950">Visão executiva</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+              Visão executiva
+            </h1>
+            <p className="mt-1 font-body text-body-md text-on-surface-variant">
               Saúde pedagógica e prioridades operacionais da escola.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {lastUpdated && (
-              <span className="mr-1 text-xs text-slate-500">
+              <span className="mr-1 font-mono text-label-md text-on-surface-variant tabular-nums">
                 Atualizado às {format(lastUpdated, 'HH:mm')}
               </span>
             )}

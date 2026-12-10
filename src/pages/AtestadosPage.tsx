@@ -171,21 +171,25 @@ const AtestadosPage: React.FC = () => {
 
   return (
     <div className="app-page">
-      <div className="app-page-header">
+      <div className="app-page-header sm:items-center">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Acadêmico</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Gerenciar atestados</h1>
-          <p className="mt-1 text-sm text-slate-600">Analise justificativas, períodos de afastamento e pendências.</p>
+          <p className="font-label text-label-sm uppercase tracking-[0.12em] text-primary-container">Acadêmico</p>
+          <h1 className="mt-1 font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+            Gerenciar atestados
+          </h1>
+          <p className="mt-1 font-body text-body-md text-on-surface-variant">
+            Analise justificativas, períodos de afastamento e pendências.
+          </p>
         </div>
-        <Button onClick={openNewForm} className="h-11 w-full sm:w-auto">
+        <Button onClick={openNewForm} className="h-11 w-full bg-primary-container text-on-primary hover:bg-primary sm:w-auto">
           <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Atestado
         </Button>
       </div>
 
       {/* Filtros */}
-      <Card className="border-slate-200 shadow-sm">
+      <Card className="border-outline-variant/70">
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Filtros e Busca</CardTitle>
+          <CardTitle className="font-headline text-title-lg text-on-surface">Filtros e Busca</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">

@@ -624,22 +624,26 @@ export default function CentralBuscaAtivaPage() {
   return (
     <main className="min-h-0">
       <div className="app-page max-w-[1700px]">
-        <header className="app-page-header">
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
-              Permanência escolar
-            </p>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-950 md:text-3xl">
-              <ShieldAlert className="h-7 w-7 text-indigo-600" />
-              Central de recuperação
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Priorize casos, compreenda barreiras e acompanhe o aluno até a frequência estabilizar.
-            </p>
+        <header className="app-page-header sm:items-center">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="mb-0.5 font-label text-label-sm uppercase tracking-[0.14em] text-primary-container">
+                Permanência escolar
+              </p>
+              <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+                Central de recuperação
+              </h1>
+              <p className="mt-1 max-w-2xl font-body text-body-md text-on-surface-variant">
+                Priorize casos, compreenda barreiras e acompanhe o aluno até a frequência estabilizar.
+              </p>
+            </div>
           </div>
           <Button
             variant="outline"
-            className="min-h-10 bg-white"
+            className="min-h-10"
             onClick={() => fetchData(true)}
             disabled={refreshing}
           >

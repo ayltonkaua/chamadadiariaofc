@@ -193,12 +193,12 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
       {(resumoSiepe?.percentual_frequencia_siepe !== null &&
         resumoSiepe?.percentual_frequencia_siepe !== undefined) ||
       resumoSiepe?.resultado_final_siepe ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-900">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary-soft/70 px-3.5 py-2.5 text-xs">
           {resumoSiepe?.percentual_frequencia_siepe !== null &&
             resumoSiepe?.percentual_frequencia_siepe !== undefined && (
               <Badge
                 variant="secondary"
-                className="bg-white text-indigo-800 border border-indigo-200"
+                className="border border-primary/20 bg-surface-container-lowest font-label text-on-primary-soft tabular-nums"
               >
                 Frequência Geral SIEPE:{" "}
                 {Number(resumoSiepe.percentual_frequencia_siepe).toFixed(1)}%
@@ -206,8 +206,8 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
             )}
           {resumoSiepe?.resultado_final_siepe && (
             <Badge
-              variant="secondary"
-              className="bg-white text-slate-800 border border-slate-200"
+              variant="outline"
+              className="border-slate-200 bg-surface-container-lowest font-label text-on-surface"
             >
               Resultado: {resumoSiepe.resultado_final_siepe}
             </Badge>
@@ -215,28 +215,28 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
         </div>
       ) : null}
 
-      <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
+      <div className="app-table-wrap">
         <Table>
-          <TableHeader className="bg-gray-50/80">
-            <TableRow>
-              <TableHead className="w-[34%] font-bold text-gray-700">
+          <TableHeader className="bg-surface-container-low/80">
+            <TableRow className="border-slate-200/80">
+              <TableHead className="w-[34%] font-label text-label-md text-on-surface-variant">
                 Disciplina
               </TableHead>
-              <TableHead className="text-center font-semibold text-gray-600">
-                1º Tri
+              <TableHead className="text-center font-label text-label-md text-on-surface-variant">
+                1ª Un.
               </TableHead>
-              <TableHead className="text-center font-semibold text-gray-600">
-                2º Tri
+              <TableHead className="text-center font-label text-label-md text-on-surface-variant">
+                2ª Un.
               </TableHead>
-              <TableHead className="text-center font-semibold text-gray-600">
-                3º Tri
+              <TableHead className="text-center font-label text-label-md text-on-surface-variant">
+                3ª Un.
               </TableHead>
               {possuiFaltasSiepe && (
-                <TableHead className="text-center font-semibold text-gray-600">
+                <TableHead className="text-center font-label text-label-md text-on-surface-variant">
                   Faltas (FJ/FNJ)
                 </TableHead>
               )}
-              <TableHead className="text-right font-bold text-gray-800">
+              <TableHead className="text-right font-label text-label-md text-on-surface">
                 Média
               </TableHead>
             </TableRow>
@@ -245,9 +245,9 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
             {boletim.map((item) => (
               <TableRow
                 key={item.disciplina}
-                className="hover:bg-slate-50/50 transition-colors"
+                className="border-slate-100 transition-colors hover:bg-surface-container-low/60"
               >
-                <TableCell className="font-medium text-xs sm:text-sm text-gray-800">
+                <TableCell className="font-label text-xs font-semibold text-on-surface sm:text-sm">
                   {item.disciplina}
                 </TableCell>
                 {[1, 2, 3].map((sem) => {
@@ -255,17 +255,17 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
                   const faltaSem = item.faltas[sem];
                   const totalFaltaSem = faltaSem.fj + faltaSem.fnj;
                   return (
-                    <TableCell key={sem} className="text-center">
+                    <TableCell key={sem} className="text-center tabular-nums">
                       {nota !== null ? (
                         <div className="flex flex-col items-center leading-tight">
                           <span
-                            className={`font-medium ${nota < 6 ? "text-red-500" : "text-slate-700"}`}
+                            className={`font-label text-sm font-semibold ${nota < 6 ? "text-error" : "text-on-surface"}`}
                           >
                             {nota.toFixed(1)}
                           </span>
                           {totalFaltaSem > 0 && (
                             <span
-                              className="text-[10px] text-slate-400"
+                              className="font-mono text-[10px] text-outline"
                               title={`FJ: ${faltaSem.fj} | FNJ: ${faltaSem.fnj}`}
                             >
                               {totalFaltaSem}f
@@ -273,36 +273,36 @@ export function BoletimAluno({ alunoId }: { alunoId?: string }) {
                           )}
                         </div>
                       ) : (
-                        <span className="text-gray-300 text-xs">-</span>
+                        <span className="text-xs text-outline/60">—</span>
                       )}
                     </TableCell>
                   );
                 })}
                 {possuiFaltasSiepe && (
-                  <TableCell className="text-center text-xs">
-                    <span className="text-slate-500">{item.totalFJ}</span>
-                    <span className="text-slate-300 mx-1">/</span>
+                  <TableCell className="text-center font-mono text-xs tabular-nums">
+                    <span className="text-on-surface-variant">{item.totalFJ}</span>
+                    <span className="mx-1 text-outline/50">/</span>
                     <span
                       className={
                         item.totalFNJ > 0
-                          ? "font-semibold text-amber-700"
-                          : "text-slate-500"
+                          ? "font-semibold text-warning"
+                          : "text-on-surface-variant"
                       }
                     >
                       {item.totalFNJ}
                     </span>
                   </TableCell>
                 )}
-                <TableCell className="text-right">
+                <TableCell className="text-right tabular-nums">
                   {item.mediaFinal !== undefined && (
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-1.5">
                       <span
-                        className={`font-bold ${item.mediaFinal >= 6 ? "text-green-600" : "text-red-600"}`}
+                        className={`font-headline text-sm font-bold ${item.mediaFinal >= 6 ? "text-success" : "text-error"}`}
                       >
-                        {item.mediaFinal}
+                        {item.mediaFinal.toFixed(1)}
                       </span>
                       {item.mediaFinal >= 9 && (
-                        <Trophy className="h-3 w-3 text-yellow-500" />
+                        <Trophy className="h-3.5 w-3.5 text-amber-500" />
                       )}
                     </div>
                   )}

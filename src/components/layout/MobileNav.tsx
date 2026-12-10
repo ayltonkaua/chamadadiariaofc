@@ -43,31 +43,31 @@ export function MobileNav() {
   // Mas no mobile, sempre mostra para navegação rápida
 
   const isActive = (path: string) => location.pathname === path;
-  const activeColor = config?.cor_primaria || '#7c3aed';
+  const activeColor = config?.cor_primaria || '#004687';
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-2 z-50 md:hidden flex justify-around items-center h-16 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center justify-around border-t border-outline-variant/70 bg-surface-container-lowest px-4 py-2 md:hidden">
 
       {/* 1. Home / Dashboard */}
-      <Link to={user?.type === 'aluno' ? '/portal-aluno' : '/dashboard'} className="flex flex-col items-center justify-center w-16">
+      <Link to={user?.type === 'aluno' ? '/portal-aluno' : '/dashboard'} className="flex w-16 flex-col items-center justify-center">
         <Home
           size={24}
-          color={isActive(user?.type === 'aluno' ? '/portal-aluno' : '/dashboard') ? activeColor : '#94a3b8'}
+          color={isActive(user?.type === 'aluno' ? '/portal-aluno' : '/dashboard') ? activeColor : '#727782'}
           strokeWidth={isActive(user?.type === 'aluno' ? '/portal-aluno' : '/dashboard') ? 2.5 : 2}
         />
-        <span className={cn("text-[10px] mt-1 font-medium", isActive('/dashboard') ? "text-purple-600" : "text-slate-400")}>
+        <span className={cn("mt-1 font-label text-label-sm", isActive('/dashboard') ? "text-primary" : "text-outline")}>
           Início
         </span>
       </Link>
 
       {/* 2. Ingresso (Só para Alunos) */}
       {user?.type === 'aluno' && (
-        <Link to="/aluno/ingresso" className="flex flex-col items-center justify-center w-16">
+        <Link to="/aluno/ingresso" className="flex w-16 flex-col items-center justify-center">
           <Ticket
             size={24}
-            color={isActive('/aluno/ingresso') ? activeColor : '#94a3b8'}
+            color={isActive('/aluno/ingresso') ? activeColor : '#727782'}
           />
-          <span className={cn("text-[10px] mt-1 font-medium", isActive('/aluno/ingresso') ? "text-purple-600" : "text-slate-400")}>
+          <span className={cn("mt-1 font-label text-label-sm", isActive('/aluno/ingresso') ? "text-primary" : "text-outline")}>
             Ingresso
           </span>
         </Link>
@@ -75,12 +75,12 @@ export function MobileNav() {
 
       {/* 3. Benefícios (Só para Alunos) */}
       {user?.type === 'aluno' && (
-        <Link to="/aluno/beneficios" className="flex flex-col items-center justify-center w-16">
+        <Link to="/aluno/beneficios" className="flex w-16 flex-col items-center justify-center">
           <Wallet
             size={24}
-            color={isActive('/aluno/beneficios') ? activeColor : '#94a3b8'}
+            color={isActive('/aluno/beneficios') ? activeColor : '#727782'}
           />
-          <span className={cn("text-[10px] mt-1 font-medium", isActive('/aluno/beneficios') ? "text-purple-600" : "text-slate-400")}>
+          <span className={cn("mt-1 font-label text-label-sm", isActive('/aluno/beneficios') ? "text-primary" : "text-outline")}>
             Benefícios
           </span>
         </Link>
@@ -88,11 +88,11 @@ export function MobileNav() {
 
       {/* 3. Scanner (Só para Staff/Monitores) */}
       {isStaff && (
-        <Link to="/evento/scanner" className="flex flex-col items-center justify-center w-16 -mt-6">
-          <div className="bg-purple-600 rounded-full p-3 shadow-lg border-4 border-white">
+        <Link to="/evento/scanner" className="-mt-6 flex w-16 flex-col items-center justify-center">
+          <div className="rounded-full border-4 border-surface-container-lowest bg-primary p-3">
             <ScanLine size={24} color="white" />
           </div>
-          <span className="text-[10px] mt-1 font-bold text-purple-600">
+          <span className="mt-1 font-label text-label-sm font-bold text-primary">
             Scanner
           </span>
         </Link>

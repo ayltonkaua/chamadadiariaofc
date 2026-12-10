@@ -7,11 +7,10 @@
 
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Card, CardContent } from "@/components/ui/card";
 import { Users, GraduationCap, CheckCircle, TrendingUp } from "lucide-react";
+import { KpiCard } from "@/components/ui/KpiCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useEscolaConfig } from "@/contexts/EscolaConfigContext";
 import { getSchoolCache } from "@/lib/offlineStorage";
 
 interface Stats {
@@ -23,7 +22,6 @@ interface Stats {
 
 export function InfoCards() {
   const { user } = useAuth();
-  const { config } = useEscolaConfig();
   const isProfessor = user?.role === 'professor';
   const [stats, setStats] = useState<Stats>({
     totalAlunos: 0,
@@ -32,34 +30,6 @@ export function InfoCards() {
     frequenciaGeral: 0,
   });
   const [loading, setLoading] = useState(true);
-
-  // Cor primária da escola
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
-
-  // Gerar cores derivadas
-  const hexToHsl = (hex: string) => {
-    const r = parseInt(hex.slice(1, 3), 16) / 255;
-    const g = parseInt(hex.slice(3, 5), 16) / 255;
-    const b = parseInt(hex.slice(5, 7), 16) / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h = 0, s = 0;
-    const l = (max + min) / 2;
-    if (max !== min) {
-      const d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      switch (max) {
-        case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-        case g: h = ((b - r) / d + 2) / 6; break;
-        case b: h = ((r - g) / d + 4) / 6; break;
-      }
-    }
-    return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
-  };
-
-  const hsl = hexToHsl(corPrimaria);
-  const bgLight = `hsl(${hsl.h}, ${hsl.s}%, 95%)`;
-  const iconBg = `hsl(${hsl.h}, ${hsl.s}%, 90%)`;
-  const textColor = corPrimaria;
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -191,51 +161,25 @@ export function InfoCards() {
   ];
 
   return (
-    <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
+    <div className="app-kpi-grid">
       {cards.map((card, index) => (
-        <Card
+        <KpiCard
           key={index}
-          className="overflow-hidden border shadow-sm hover:shadow-md transition-all duration-300 group"
-          style={{ backgroundColor: bgLight, borderColor: `${corPrimaria}20` }}
-        >
-          <CardContent className="p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
-                  {card.title}
-                </p>
-                <div className="flex items-baseline gap-1">
-                  <p
-                    className="text-2xl sm:text-3xl font-bold"
-                    style={{
-                      color: card.isFrequency && stats.frequenciaGeral < 75
-                        ? '#dc2626'
-                        : textColor
-                    }}
-                  >
-                    {loading ? (
-                      <span className="animate-pulse">--</span>
-                    ) : (
-                      card.value
-                    )}
-                  </p>
-                  {card.subtitle && (
-                    <span className="text-xs text-gray-500">{card.subtitle}</span>
-                  )}
-                </div>
-              </div>
-              <div
-                className="p-2 sm:p-3 rounded-xl group-hover:scale-110 transition-transform"
-                style={{ backgroundColor: iconBg }}
-              >
-                <card.icon
-                  className="h-5 w-5 sm:h-6 sm:w-6"
-                  style={{ color: textColor }}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          label={card.title}
+          value={card.value}
+          subtitle={card.subtitle}
+          icon={card.icon}
+          loading={loading}
+          tone={
+            card.isFrequency
+              ? stats.frequenciaGeral < 75
+                ? "error"
+                : stats.frequenciaGeral < 80
+                  ? "warning"
+                  : "success"
+              : "primary"
+          }
+        />
       ))}
     </div>
   );

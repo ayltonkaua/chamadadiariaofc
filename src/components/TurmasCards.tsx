@@ -62,28 +62,26 @@ const TurmaCardItem = React.memo(({
   const qtdAlunos = turma._count?.alunos ?? turma.alunos ?? 0;
 
   // Estilos dinâmicos baseados na cor da escola
-  const borderStyle = { borderLeftColor: corPrimaria, borderLeftWidth: '6px' };
-  const buttonStyle = { backgroundColor: corPrimaria };
-  const iconStyle = { color: corPrimaria };
+  const borderStyle = { borderLeftColor: corPrimaria, borderLeftWidth: '5px' };
 
   return (
     <Card
-      className="flex flex-col h-full shadow-sm hover:shadow-lg transition-all duration-200 bg-white"
+      className="flex h-full flex-col border-outline-variant/70 bg-surface-container-lowest transition-colors duration-state-change ease-state-change hover:border-outline"
       style={borderStyle}
     >
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2 px-4 pt-4">
-        <div className="space-y-1 w-[75%]">
-          <CardTitle className="text-xl font-bold text-gray-800 line-clamp-1 leading-tight" title={turma.nome}>
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 px-4 pb-2 pt-4">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <CardTitle className="line-clamp-1 font-headline text-title-lg leading-tight text-on-surface" title={turma.nome}>
             {turma.nome}
           </CardTitle>
-          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap gap-1.5">
             {turma.numero_sala && (
-              <span className="bg-slate-100 px-2 py-1 rounded-md font-medium text-slate-600">
+              <span className="rounded-full bg-surface-container-low px-2.5 py-0.5 font-label text-label-sm text-on-surface-variant">
                 Sala {turma.numero_sala}
               </span>
             )}
             {turma.turno && (
-              <Badge variant="secondary" className="px-2 py-0.5 font-normal bg-slate-100 text-slate-600 hover:bg-slate-200">
+              <Badge variant="outline" className="border-outline-variant/70 bg-surface-container-low px-2.5 py-0.5 font-label text-label-sm text-on-surface-variant">
                 {turma.turno}
               </Badge>
             )}
@@ -92,64 +90,69 @@ const TurmaCardItem = React.memo(({
 
         {/* Ações no Topo (Editar/Excluir) - Apenas se tiver permissão */}
         {canEdit && (
-          <div className="flex -mr-2">
+          <div className="-mr-1 flex shrink-0">
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 text-blue-600 hover:bg-blue-50 rounded-full"
+              className="h-9 w-9 rounded-lg text-on-surface-variant hover:bg-primary-soft hover:text-on-primary-soft"
               onClick={() => onEdit(turma)}
+              aria-label={`Editar turma ${turma.nome}`}
             >
-              <Edit className="h-5 w-5" />
+              <Edit className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 text-red-500 hover:bg-red-50 rounded-full"
+              className="h-9 w-9 rounded-lg text-on-surface-variant hover:bg-error-container/60 hover:text-error"
               onClick={() => onDeleteRequest(turma)}
+              aria-label={`Excluir turma ${turma.nome}`}
             >
-              <Trash2 className="h-5 w-5" />
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         )}
       </CardHeader>
 
-      <CardContent className="flex-grow flex flex-col justify-center px-4 py-2">
-        <div className="flex items-center gap-4 my-2 p-3 bg-slate-50/80 rounded-lg border border-slate-100">
-          <div className="bg-white p-2 rounded-full shadow-sm">
-            <Users className="h-6 w-6" style={iconStyle} />
+      <CardContent className="flex flex-grow flex-col justify-center px-4 py-2">
+        <div className="my-1.5 flex items-center gap-3.5 rounded-lg border border-outline-variant/50 bg-surface-container-low/70 p-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-on-primary-soft">
+            <Users className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-3xl font-bold text-slate-800 block leading-none">{qtdAlunos}</span>
-            <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Alunos</span>
+            <span className="block font-headline text-headline-md leading-none text-on-surface tabular-nums">
+              {qtdAlunos}
+            </span>
+            <span className="mt-0.5 block font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+              Alunos
+            </span>
           </div>
         </div>
       </CardContent>
 
-      <CardFooter className="grid grid-cols-2 gap-3 p-4 pt-0">
+      <CardFooter className="grid grid-cols-2 gap-2.5 p-4 pt-2">
         <Button
-          className="col-span-2 w-full h-12 text-base font-bold text-white shadow-md active:scale-95 transition-transform hover:opacity-90"
-          style={buttonStyle}
+          className="col-span-2 h-11 w-full bg-primary-container font-label text-label-lg text-on-primary hover:bg-primary"
           onClick={() => navigate(`/turmas/${turma.id}/chamada`)}
         >
-          <ClipboardList className="mr-2 h-5 w-5" />
+          <ClipboardList className="h-4 w-4" />
           REALIZAR CHAMADA
         </Button>
 
         <Button
           variant="outline"
-          className="w-full h-10 text-sm border-slate-300 hover:bg-slate-50 text-slate-600"
+          className="h-10 w-full font-label text-label-md"
           onClick={() => navigate(`/turmas/${turma.id}/alunos`)}
         >
-          <GraduationCap className="mr-2 h-4 w-4" />
+          <GraduationCap className="h-4 w-4" />
           Alunos
         </Button>
 
         <Button
           variant="outline"
-          className="w-full h-10 text-sm border-slate-300 hover:bg-slate-50 text-slate-600"
+          className="h-10 w-full font-label text-label-md"
           onClick={() => navigate(`/historico-chamada/${turma.id}`)}
         >
-          <History className="mr-2 h-4 w-4" />
+          <History className="h-4 w-4" />
           Histórico
         </Button>
       </CardFooter>
@@ -169,7 +172,7 @@ export function TurmasCards({ turmas: turmasPai, loading: loadingPai, onRefresh,
   const { config } = useEscolaConfig();
 
   // Pega a cor do objeto 'config' ou usa fallback
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
+  const corPrimaria = config?.cor_primaria || "#004687";
 
   // Estados locais
   const [localTurmas, setLocalTurmas] = useState<Turma[]>([]);

@@ -34,6 +34,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEscolaConfig } from '@/contexts/EscolaConfigContext';
 import AddEditStudentDialog from '@/components/alunos/AddEditStudentDialog';
+import { ImprimirHistoricoModal } from '@/components/alunos/ImprimirHistoricoModal';
 import { TransferStudentDialog } from '@/components/turmas/TransferStudentDialog';
 
 // --- Interfaces ---
@@ -59,7 +60,7 @@ export default function AlunoPage() {
   const { user } = useAuth();
   const { config } = useEscolaConfig();
   const { toast } = useToast();
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
+  const corPrimaria = config?.cor_primaria || "#004687";
 
   const [aluno, setAluno] = useState<AlunoDetails | null>(null);
   const [historicoCompleto, setHistoricoCompleto] = useState<Presenca[]>([]);
@@ -276,62 +277,75 @@ export default function AlunoPage() {
   const idade = calcularIdade(aluno.data_nascimento);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header com botão voltar */}
-        <header className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate(`/gerenciar-alunos/${turmaId}`)}>
+    <div className="app-page max-w-5xl">
+      {/* Header com botão voltar */}
+      <header className="app-page-header sm:items-center">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate(`/gerenciar-alunos/${turmaId}`)}
+            aria-label="Voltar para lista de alunos"
+          >
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Perfil do Aluno</h1>
-            <p className="text-muted-foreground">Informações completas e histórico</p>
+            <p className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+              Turma / Perfil
+            </p>
+            <h1 className="font-headline text-headline-md text-on-surface sm:text-headline-lg">
+              Perfil do Aluno
+            </h1>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Card de Informações do Aluno */}
-        <Card className="border-l-4" style={{ borderLeftColor: corPrimaria }}>
-          <CardHeader className="pb-2">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div
-                  className="h-16 w-16 rounded-full flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: `${corPrimaria}20` }}
-                >
-                  <User className="h-8 w-8" style={{ color: corPrimaria }} />
-                </div>
-                <div>
-                  <CardTitle className="text-xl sm:text-2xl">{aluno.nome}</CardTitle>
-                  <div className="text-sm text-muted-foreground flex flex-wrap items-center gap-2 mt-1">
-                    <GraduationCap className="h-4 w-4" />
-                    <span>{aluno.turmas?.nome || 'Turma não definida'}</span>
-                    {aluno.matricula && (
-                      <Badge
-                        variant="outline"
-                        className="ml-1"
-                        style={{ borderColor: corPrimaria, color: corPrimaria }}
-                      >
-                        Matrícula: {aluno.matricula}
-                      </Badge>
-                    )}
-                    {riscoSiepe.nivel !== 'sem_dados' && (
-                      <SiepeRiscoBadge risco={riscoSiepe} />
-                    )}
-                  </div>
+      {/* Card de Informações do Aluno */}
+      <Card className="border-l-[5px]" style={{ borderLeftColor: corPrimaria }}>
+        <CardHeader className="pb-2">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-on-primary-soft">
+                <User className="h-7 w-7" />
+              </div>
+              <div>
+                <CardTitle className="font-headline text-title-lg text-on-surface sm:text-headline-md">
+                  {aluno.nome}
+                </CardTitle>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 font-body text-body-md text-on-surface-variant">
+                  <GraduationCap className="h-4 w-4" />
+                  <span>{aluno.turmas?.nome || 'Turma não definida'}</span>
+                  {aluno.matricula && (
+                    <Badge variant="secondary" className="font-mono text-mono-md tabular-nums">
+                      Matrícula: {aluno.matricula}
+                    </Badge>
+                  )}
+                  {riscoSiepe.nivel !== 'sem_dados' && (
+                    <SiepeRiscoBadge risco={riscoSiepe} />
+                  )}
                 </div>
               </div>
+            </div>
 
-              {/* Botões Editar, Transferir e Busca Ativa */}
+            {/* Botões Imprimir PDF, Editar, Transferir e Busca Ativa */}
+            <div className="flex flex-wrap gap-2">
+              <ImprimirHistoricoModal
+                alunoId={aluno.id}
+                alunoNome={aluno.nome}
+                triggerVariant="default"
+                triggerSize="sm"
+                triggerClassName="bg-primary-container text-on-primary hover:bg-primary"
+              />
               {canManage && (
-                <div className="flex flex-wrap gap-2">
+                <>
                   {(riscoSiepe.nivel === 'critico' || riscoSiepe.nivel === 'alerta_frequencia') && (
                     <Button
                       size="sm"
-                      className="bg-red-600 hover:bg-red-700 text-white"
+                      variant="destructive"
                       disabled={abrindoBuscaAtiva}
                       onClick={() => void handleAbrirBuscaAtiva()}
                     >
-                      <Phone className="h-4 w-4 mr-1.5" />
+                      <Phone className="mr-1.5 h-4 w-4" />
                       {abrindoBuscaAtiva ? 'Abrindo...' : 'Abrir caso na Busca Ativa'}
                     </Button>
                   )}
@@ -353,67 +367,68 @@ export default function AlunoPage() {
                     <ArrowRightLeft className="h-4 w-4" />
                     Transferir
                   </Button>
-                </div>
+                </>
               )}
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-4">
-              {/* Data de Nascimento + Idade */}
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Data de Nascimento</p>
-                  <p className="font-medium">
-                    {aluno.data_nascimento
-                      ? format(parseDateAsLocal(aluno.data_nascimento), "dd/MM/yyyy")
-                      : 'Não informado'}
-                  </p>
-                  {idade && (
-                    <p className="text-sm font-semibold" style={{ color: corPrimaria }}>({idade.texto})</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Nome do Responsável */}
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <User className="h-5 w-5 text-gray-500 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Nome do Responsável</p>
-                  <p className="font-medium">
-                    {aluno.nome_responsavel || 'Não informado'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Telefone do Responsável */}
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <Phone className="h-5 w-5 text-gray-500 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Telefone do Responsável</p>
-                  <p className="font-medium" style={{ color: aluno.telefone_responsavel ? corPrimaria : undefined }}>
-                    {aluno.telefone_responsavel || 'Não informado'}
-                  </p>
-                  {(aluno as any).telefone_responsavel_2 && (
-                    <p className="font-medium mt-1" style={{ color: corPrimaria }}>
-                      {(aluno as any).telefone_responsavel_2}
-                      <span className="text-xs text-gray-400 ml-1">(2º)</span>
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Endereço */}
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg lg:col-span-2">
-                <MapPin className="h-5 w-5 text-gray-500 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Endereço</p>
-                  <p className="font-medium">
-                    {aluno.endereco || 'Não informado'}
-                  </p>
-                </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {/* Data de Nascimento + Idade */}
+            <div className="flex items-start gap-3 rounded-lg border border-outline-variant/50 bg-surface-container-low/70 p-3">
+              <Calendar className="mt-0.5 h-4 w-4 text-outline" />
+              <div>
+                <p className="font-label text-label-sm text-on-surface-variant">Data de Nascimento</p>
+                <p className="font-label text-label-lg text-on-surface tabular-nums">
+                  {aluno.data_nascimento
+                    ? format(parseDateAsLocal(aluno.data_nascimento), "dd/MM/yyyy")
+                    : 'Não informado'}
+                </p>
+                {idade && (
+                  <p className="font-label text-label-md text-primary-container">({idade.texto})</p>
+                )}
               </div>
             </div>
+
+            {/* Nome do Responsável */}
+            <div className="flex items-start gap-3 rounded-lg border border-outline-variant/50 bg-surface-container-low/70 p-3">
+              <User className="mt-0.5 h-4 w-4 text-outline" />
+              <div>
+                <p className="font-label text-label-sm text-on-surface-variant">Nome do Responsável</p>
+                <p className="font-label text-label-lg text-on-surface">
+                  {aluno.nome_responsavel || 'Não informado'}
+                </p>
+              </div>
+            </div>
+
+            {/* Telefone do Responsável */}
+            <div className="flex items-start gap-3 rounded-lg border border-outline-variant/50 bg-surface-container-low/70 p-3">
+              <Phone className="mt-0.5 h-4 w-4 text-outline" />
+              <div>
+                <p className="font-label text-label-sm text-on-surface-variant">Telefone do Responsável</p>
+                <p className="font-mono text-mono-md text-primary-container tabular-nums">
+                  {aluno.telefone_responsavel || 'Não informado'}
+                </p>
+                {(aluno as any).telefone_responsavel_2 && (
+                  <p className="mt-1 font-mono text-mono-md text-primary-container tabular-nums">
+                    {(aluno as any).telefone_responsavel_2}
+                    <span className="ml-1 font-label text-label-sm text-outline">(2º)</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Endereço */}
+            <div className="flex items-start gap-3 rounded-lg border border-outline-variant/50 bg-surface-container-low/70 p-3 lg:col-span-2">
+              <MapPin className="mt-0.5 h-4 w-4 text-outline" />
+              <div>
+                <p className="font-label text-label-sm text-on-surface-variant">Endereço</p>
+                <p className="font-body text-body-md text-on-surface">
+                  {aluno.endereco || 'Não informado'}
+                </p>
+              </div>
+            </div>
+          </div>
 
             {/* Situação do Aluno */}
             {aluno.situacao && aluno.situacao !== 'ativo' && (
@@ -696,7 +711,6 @@ export default function AlunoPage() {
             <BuscaAtivaTab alunoId={alunoId!} />
           </TabsContent>
         </Tabs>
-      </div>
 
       {/* Modal Editar Aluno */}
       {

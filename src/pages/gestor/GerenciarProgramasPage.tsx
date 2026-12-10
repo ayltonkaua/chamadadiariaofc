@@ -165,12 +165,12 @@ export default function GerenciarProgramasPage() {
         <div className="app-page">
             <div className="app-page-header">
                 <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Programas Sociais</h1>
-                    <p className="text-gray-500">Gerencie benefícios e importações de planilhas.</p>
+                    <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">Programas Sociais</h1>
+                    <p className="mt-1 font-body text-body-md text-on-surface-variant">Gerencie benefícios e importações de planilhas.</p>
                 </div>
                 <Dialog open={modalOpen} onOpenChange={setModalOpen}>
                     <DialogTrigger asChild>
-                        <Button className="bg-green-600 hover:bg-green-700" onClick={resetForm}>
+                        <Button className="bg-primary-container text-on-primary hover:bg-primary" onClick={resetForm}>
                             <Plus className="mr-2 h-4 w-4" /> Novo Programa
                         </Button>
                     </DialogTrigger>

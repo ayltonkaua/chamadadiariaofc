@@ -279,10 +279,10 @@ export default function GerenciarAcessoPage() {
             {/* CABEÇALHO */}
             <div className="app-page-header">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Gerenciamento de Acesso</h1>
-                    <p className="text-gray-500 text-sm">Controle de equipe, alunos e contas.</p>
+                    <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">Gerenciamento de Acesso</h1>
+                    <p className="mt-1 font-body text-body-md text-on-surface-variant">Controle de equipe, alunos e contas.</p>
                 </div>
-                <Button onClick={() => setModalConviteOpen(true)} className="bg-purple-600 hover:bg-purple-700">
+                <Button onClick={() => setModalConviteOpen(true)} className="bg-primary-container text-on-primary hover:bg-primary">
                     <UserPlus className="h-4 w-4 mr-2" /> Convidar Equipe
                 </Button>
             </div>

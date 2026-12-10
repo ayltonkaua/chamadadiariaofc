@@ -10,10 +10,10 @@ import { Loader2 } from 'lucide-react';
 
 // Loading fallback component
 export const PageLoader: React.FC = () => (
-    <div className="flex h-screen w-full items-center justify-center bg-gray-50">
+    <div className="flex h-screen w-full items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-2">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="text-sm text-gray-500">Carregando...</p>
+            <p className="font-body text-body-md text-on-surface-variant">Carregando...</p>
         </div>
     </div>
 );

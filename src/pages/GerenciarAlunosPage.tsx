@@ -30,7 +30,7 @@ const GerenciarAlunosPage = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const { config } = useEscolaConfig();
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
+  const corPrimaria = config?.cor_primaria || "#004687";
   const isManager = [
     "admin",
     "diretor",
@@ -125,38 +125,41 @@ const GerenciarAlunosPage = () => {
     <div className="min-h-0">
       <div className="app-page max-w-7xl">
         <div className="app-page-header sm:items-center">
-          <Button
-            variant="ghost"
-            className="h-11 w-11 shrink-0"
-            onClick={() => navigate("/dashboard")}
-            aria-label="Voltar para o painel"
-          >
-            <ArrowLeft size={22} />
-          </Button>
-          <div className="min-w-0 pt-1 sm:pt-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Turmas / Alunos
-            </p>
-            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-              Gerenciar alunos
-              {turmaInfo && (
-                <span className="block sm:inline" style={{ color: corPrimaria }}>
-                  {" "}· {turmaInfo.nome}
-                </span>
-              )}
-            </h1>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 text-on-surface"
+              onClick={() => navigate("/dashboard")}
+              aria-label="Voltar para o painel"
+            >
+              <ArrowLeft size={20} />
+            </Button>
+            <div className="min-w-0">
+              <p className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+                Turmas / Alunos
+              </p>
+              <h1 className="font-headline text-headline-md text-on-surface sm:text-headline-lg">
+                Gerenciar alunos
+                {turmaInfo && (
+                  <span className="block text-primary-container sm:inline">
+                    {" "}· {turmaInfo.nome}
+                  </span>
+                )}
+              </h1>
+            </div>
           </div>
         </div>
 
         {turmaInfo && <TurmaStatsCards turmaInfo={turmaInfo} />}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
+        <section className="app-section p-4 sm:p-6">
           <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">
+              <h2 className="font-headline text-title-lg text-on-surface">
                 Lista de alunos
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 font-body text-body-md text-on-surface-variant">
                 Frequência calculada com base nos últimos 30 dias.
               </p>
             </div>

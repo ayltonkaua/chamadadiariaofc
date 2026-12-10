@@ -16,13 +16,14 @@ import OfflineManager from "@/components/offline/OfflineManager";
 import { ImportTurmasDialog } from "@/components/turmas/ImportTurmasDialog";
 import { getSchoolCache } from "@/lib/offlineStorage";
 import { WifiOff, Loader2, RefreshCw, Sunrise, Sun, Moon, LayoutGrid } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { turmaService, type TurmaComContagem } from "@/domains";
 
 const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const { config } = useEscolaConfig();
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
+  const corPrimaria = config?.cor_primaria || "#004687";
   const navigate = useNavigate();
   // Inicializa a tab como vazia, será definida após carregar turmas
   const [turnoTab, setTurnoTab] = useState<string>("");
@@ -130,9 +131,37 @@ const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-56 flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-white">
-        <Loader2 className="h-10 w-10 animate-spin" style={{ color: corPrimaria }} />
-        <p className="text-gray-500 font-medium">Carregando seus dados...</p>
+      <div className="app-page">
+        <div className="app-page-header">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-8 w-52" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-32 rounded-lg" />
+            <Skeleton className="h-10 w-36 rounded-lg" />
+          </div>
+        </div>
+        <div className="app-kpi-grid">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-xl" />
+          ))}
+        </div>
+        <div className="app-section p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-6 w-40" />
+            <div className="flex gap-2">
+              <Skeleton className="h-9 w-24 rounded-lg" />
+              <Skeleton className="h-9 w-24 rounded-lg" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-52 rounded-xl" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -142,26 +171,26 @@ const Dashboard: React.FC = () => {
       <div className="contents">
         {/* Header */}
         <div className="app-page-header">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <GIcon className={`h-5 w-5 ${greeting.color}`} />
-                <span className={`text-sm font-medium ${greeting.color}`}>{greeting.text}</span>
+          <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <GIcon className="h-4 w-4 text-secondary" />
+                <span className="font-label text-label-md text-secondary">{greeting.text}</span>
                 {isOfflineMode && (
-                  <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 font-label text-label-sm text-on-warning-container">
                     <WifiOff size={12} /> Offline
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+              <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
                 Página Inicial
               </h1>
-              <p className="text-gray-500 text-sm sm:text-base mt-1">
+              <p className="font-body text-body-md text-on-surface-variant">
                 Realize chamadas e gerencie suas turmas
               </p>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-wrap items-center gap-2">
               <OfflineManager />
               <ImportTurmasDialog onSuccess={fetchDashboardData} />
             </div>
@@ -176,30 +205,31 @@ const Dashboard: React.FC = () => {
         {/* Turmas Section */}
         <div className="app-section">
           {/* Section Header */}
-          <div className="p-4 sm:p-6 border-b border-gray-100">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="border-b border-outline-variant/50 p-4 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-opacity-10" style={{ backgroundColor: `${corPrimaria}15` }}>
-                  <LayoutGrid className="h-5 w-5" style={{ color: corPrimaria }} />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-on-primary-soft">
+                  <LayoutGrid className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg sm:text-xl font-semibold text-gray-800">Minhas Turmas</h2>
-                  <p className="text-sm text-gray-500">{todasTurmas.length} turmas encontradas</p>
+                  <h2 className="font-headline text-title-lg text-on-surface">Minhas Turmas</h2>
+                  <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                    {todasTurmas.length} turmas encontradas
+                  </p>
                 </div>
               </div>
 
               {/* Turno Filter */}
-              {/* Turno Filter */}
-              <div className="flex gap-1 overflow-x-auto pb-2 sm:pb-0">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 {turnosAtivos.map((tab) => (
                   <button
                     key={tab.value}
                     onClick={() => setTurnoTab(tab.value)}
-                    className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap border ${turnoTab === tab.value
-                      ? "bg-white shadow-sm border-gray-200"
-                      : "text-gray-500 border-transparent hover:bg-gray-50"
-                      }`}
-                    style={turnoTab === tab.value ? { color: corPrimaria, borderColor: corPrimaria } : {}}
+                    className={`min-h-[40px] whitespace-nowrap rounded-lg border px-3.5 py-2 font-label text-label-md transition-colors duration-state-change ease-state-change ${
+                      turnoTab === tab.value
+                        ? "border-primary/40 bg-primary-soft text-on-primary-soft"
+                        : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                    }`}
                   >
                     {tab.label} ({tab.count})
                   </button>
@@ -212,17 +242,17 @@ const Dashboard: React.FC = () => {
           <div className="p-4 sm:p-6">
             {turmasFiltradas.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                  <RefreshCw className="h-8 w-8 text-gray-300" />
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-low text-outline">
+                  <RefreshCw className="h-7 w-7" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-700 mb-2">Nenhuma turma disponível</h3>
-                <p className="text-gray-500 max-w-sm mb-4">
+                <h3 className="mb-2 font-headline text-title-lg text-on-surface">Nenhuma turma disponível</h3>
+                <p className="mb-4 max-w-sm font-body text-body-md text-on-surface-variant">
                   {isOfflineMode
                     ? "Você está offline e não há dados salvos. Conecte-se para baixar."
                     : "Não encontramos turmas vinculadas ao seu perfil."}
                 </p>
                 <Button variant="outline" onClick={fetchDashboardData}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
+                  <RefreshCw className="mr-2 h-4 w-4" />
                   Tentar Recarregar
                 </Button>
               </div>

@@ -107,16 +107,20 @@ export default function AuditoriaPage() {
 
   return (
     <div className="app-page max-w-7xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-indigo-600" />
-            Logs e Auditoria
-          </h1>
-          <p className="text-sm text-slate-500">
-            Registro imutável das ações realizadas na sua escola (acessos, equipe,
-            chamadas, atestados e sincronizações SIEPE).
-          </p>
+      <div className="app-page-header sm:items-center">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">
+              Logs e Auditoria
+            </h1>
+            <p className="mt-1 font-body text-body-md text-on-surface-variant">
+              Registro imutável das ações realizadas na sua escola (acessos, equipe,
+              chamadas, atestados e sincronizações SIEPE).
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -143,10 +147,10 @@ export default function AuditoriaPage() {
         </div>
       </div>
 
-      <Card className="border-slate-200 shadow-none">
+      <Card className="border-outline-variant/70">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Filtros</CardTitle>
-          <CardDescription>
+          <CardTitle className="font-headline text-title-lg text-on-surface">Filtros</CardTitle>
+          <CardDescription className="font-body text-body-md text-on-surface-variant tabular-nums">
             Exibindo {items.length} de {totalCount} evento(s) registrado(s).
           </CardDescription>
         </CardHeader>

@@ -114,7 +114,7 @@ const ChamadaPage: React.FC = () => {
   const [descricaoObservacao, setDescricaoObservacao] = useState('');
   const [salvandoObservacao, setSalvandoObservacao] = useState(false);
 
-  const corPrimaria = config?.cor_primaria || "#6D28D9";
+  const corPrimaria = config?.cor_primaria || "#004687";
   const hasChangesToastShownRef = useRef(false);
 
   // Manter refs sincronizados com state
@@ -529,47 +529,52 @@ const ChamadaPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header FIXO */}
-      <div className="bg-white border-b fixed top-0 left-0 right-0 z-20 shadow-sm">
-        <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+    <div className="min-h-screen bg-surface">
+      {/* Cabeçalho Contextual (Task Flow) */}
+      <header className="fixed left-0 right-0 top-0 z-20 border-b border-outline-variant/70 bg-surface-container-lowest">
+        <div className="mx-auto max-w-4xl px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate("/dashboard")}
+                aria-label="Voltar para Página Inicial"
+                className="text-on-surface"
+              >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-xl font-bold text-gray-900">Realizar Chamada</h1>
-                <p className="text-sm text-gray-500">
-                  <span className="font-medium" style={{ color: corPrimaria }}>{turmaNome || "Turma"}</span>
+                <h1 className="font-headline text-title-lg text-on-surface">Realizar Chamada</h1>
+                <p className="font-label text-label-md text-primary-container">
+                  {turmaNome || "Turma"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               {isOnline ? (
-                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 gap-1">
-                  <Wifi size={12} />
-                  <span className="hidden sm:inline">Online</span>
+                <Badge variant="success" className="gap-1.5 px-3 py-1 font-label text-label-md">
+                  <Wifi size={14} />
+                  <span>Online</span>
                 </Badge>
               ) : (
-                <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 gap-1">
-                  <WifiOff size={12} />
-                  <span className="hidden sm:inline">Offline</span>
+                <Badge variant="warning" className="gap-1.5 px-3 py-1 font-label text-label-md">
+                  <WifiOff size={14} />
+                  <span>Offline</span>
                 </Badge>
               )}
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Conteúdo com padding para header fixo e footer fixo */}
-      <div className="pt-20 pb-28">
-        {/* Layout com Calendário Fixo */}
-        <div className="max-w-4xl mx-auto px-4 py-3">
-
+      <div className="pb-28 pt-20">
+        {/* Layout com Calendário */}
+        <div className="mx-auto max-w-4xl px-4 py-3">
           {/* Alerta de Ano Letivo Fechado */}
           {anoFechado.bloqueado && (
-            <Alert variant="destructive" className="mb-4 bg-red-50 border-red-300">
+            <Alert variant="destructive" className="mb-4 border-error/40 bg-error-container/50 text-on-error-container">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription className="font-medium">
                 {anoFechado.motivo || "Este ano letivo foi encerrado. Não é possível editar chamadas."}
@@ -577,29 +582,30 @@ const ChamadaPage: React.FC = () => {
             </Alert>
           )}
 
-          {/* Botão para colapsar/expandir calendário */}
+          {/* Barra de Data + Toggle Calendário */}
           <button
+            type="button"
             onClick={() => setCalendarCollapsed(!calendarCollapsed)}
-            className="flex items-center justify-between w-full bg-white p-3 rounded-lg border shadow-sm mb-3 hover:bg-gray-50 transition-colors"
+            className="mb-3 flex w-full items-center justify-between gap-2 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3.5 transition-colors duration-state-change hover:bg-surface-container-low"
           >
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5" style={{ color: corPrimaria }} />
-              <span className="text-sm font-semibold text-gray-700">
+            <div className="flex items-center gap-2.5">
+              <CalendarIcon className="h-5 w-5 text-primary-container" />
+              <span className="font-body text-title-md text-on-surface">
                 {format(date, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
               </span>
               {isLoadingDate && (
-                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                <Loader2 className="h-4 w-4 animate-spin text-outline" />
               )}
               {format(date, "yyyy-MM-dd") !== format(new Date(), "yyyy-MM-dd") && (
-                <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-700">Retroativa</Badge>
+                <Badge variant="warning" className="text-label-sm">Retroativa</Badge>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400">
+            <div className="flex items-center gap-1.5 text-on-surface-variant">
+              <span className="hidden font-label text-label-md sm:inline">
                 {calendarCollapsed ? "Mostrar calendário" : "Ocultar calendário"}
               </span>
               <svg
-                className={`h-4 w-4 text-gray-400 transition-transform ${calendarCollapsed ? '' : 'rotate-180'}`}
+                className={`h-4 w-4 transition-transform ${calendarCollapsed ? '' : 'rotate-180'}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -609,12 +615,12 @@ const ChamadaPage: React.FC = () => {
             </div>
           </button>
 
-          {/* Calendário Fixo Sempre Visível */}
+          {/* Calendário */}
           {!calendarCollapsed && (
-            <div className="bg-white rounded-xl border shadow-sm p-4 mb-4">
-              {(config.tipo_chamada === 'disciplina' || !config.tipo_chamada) && disciplinas.length > 0 && ( // Fallback to discipline if undefined for now or default
+            <div className="mb-4 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-4">
+              {(config.tipo_chamada === 'disciplina' || !config.tipo_chamada) && disciplinas.length > 0 && (
                 <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Disciplina</label>
+                  <label className="mb-1.5 block font-label text-label-md text-on-surface-variant">Disciplina</label>
                   <Select value={disciplinaSelecionada} onValueChange={setDisciplinaSelecionada}>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Selecione a disciplina" />
@@ -627,8 +633,8 @@ const ChamadaPage: React.FC = () => {
                   </Select>
                 </div>
               )}
-              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-                <div className="flex-1 flex justify-center w-full">
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex w-full flex-1 justify-center">
                   <Calendar
                     mode="single"
                     selected={date}
@@ -642,24 +648,20 @@ const ChamadaPage: React.FC = () => {
                     className="rounded-md border-0"
                   />
                 </div>
-                <div className="flex flex-col gap-2 w-full sm:w-auto">
-                  {/* Botão Hoje */}
+                <div className="flex w-full flex-col gap-2 sm:w-48">
                   <Button
                     variant="outline"
-                    size="sm"
                     onClick={() => setDate(new Date())}
-                    className="gap-2 justify-center"
+                    className="w-full justify-center gap-2"
                     disabled={format(date, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd")}
                   >
                     <CalendarIcon className="h-4 w-4" />
                     Ir para Hoje
                   </Button>
-                  {/* Botão Desfazer */}
                   <Button
                     variant="outline"
-                    size="sm"
                     onClick={handleLimparRascunho}
-                    className="text-orange-600 border-orange-300 hover:bg-orange-50 gap-2 justify-center"
+                    className="w-full justify-center gap-2 border-warning/60 text-warning hover:bg-warning-container/60"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Limpar Rascunho
@@ -671,53 +673,49 @@ const ChamadaPage: React.FC = () => {
         </div>
 
         {/* Instruções */}
-        <div className="max-w-4xl mx-auto px-4 pb-3">
-          <div className="flex items-center gap-2 text-sm text-gray-500 bg-blue-50 p-3 rounded-lg border border-blue-100">
-            <Info className="h-4 w-4 text-blue-500 shrink-0" />
-            <span>Toque em um aluno para alternar entre <strong className="text-green-600">presente</strong> e <strong className="text-red-600">falta</strong></span>
+        <div className="mx-auto max-w-4xl px-4 pb-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-outline-variant/60 bg-primary-soft px-4 py-2.5 font-body text-body-md text-on-surface">
+            <Info className="h-4 w-4 shrink-0 text-primary-container" />
+            <span>
+              Toque em um aluno para alternar entre <strong className="text-success">presente</strong> e <strong className="text-error">falta</strong>
+            </span>
           </div>
         </div>
 
-        {/* Contadores */}
-        <div className="max-w-4xl mx-auto px-4 mb-4">
-          <div className="grid grid-cols-3 gap-2">
-            <Card className="border-green-200 bg-green-50">
-              <CardContent className="p-3 text-center">
-                <div className="flex items-center justify-center gap-1 mb-1">
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                  <span className="text-2xl font-bold text-green-600">{totalPresentes}</span>
-                </div>
-                <p className="text-xs text-green-700">Presentes</p>
-              </CardContent>
-            </Card>
-            <Card className="border-red-200 bg-red-50">
-              <CardContent className="p-3 text-center">
-                <div className="flex items-center justify-center gap-1 mb-1">
-                  <XCircle className="h-4 w-4 text-red-600" />
-                  <span className="text-2xl font-bold text-red-600">{totalFaltas}</span>
-                </div>
-                <p className="text-xs text-red-700">Faltas</p>
-              </CardContent>
-            </Card>
-            <Card className="border-blue-200 bg-blue-50">
-              <CardContent className="p-3 text-center">
-                <div className="flex items-center justify-center gap-1 mb-1">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  <span className="text-2xl font-bold text-blue-600">{totalAtestados}</span>
-                </div>
-                <p className="text-xs text-blue-700">Atestados</p>
-              </CardContent>
-            </Card>
+        {/* 3 Contadores */}
+        <div className="mx-auto mb-4 max-w-4xl px-4">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-success/40 bg-success-container/35 p-3 text-center">
+              <div className="mb-0.5 flex items-center justify-center gap-1.5 text-success">
+                <CheckCircle className="h-4 w-4" />
+                <span className="font-headline text-headline-md tabular-nums">{totalPresentes}</span>
+              </div>
+              <p className="font-label text-label-md text-success">Presentes</p>
+            </div>
+            <div className="flex flex-col items-center justify-center rounded-xl border border-error/40 bg-error-container/40 p-3 text-center">
+              <div className="mb-0.5 flex items-center justify-center gap-1.5 text-error">
+                <XCircle className="h-4 w-4" />
+                <span className="font-headline text-headline-md tabular-nums">{totalFaltas}</span>
+              </div>
+              <p className="font-label text-label-md text-error">Faltas</p>
+            </div>
+            <div className="flex flex-col items-center justify-center rounded-xl border border-primary-container/30 bg-primary-soft p-3 text-center">
+              <div className="mb-0.5 flex items-center justify-center gap-1.5 text-primary-container">
+                <FileText className="h-4 w-4" />
+                <span className="font-headline text-headline-md tabular-nums">{totalAtestados}</span>
+              </div>
+              <p className="font-label text-label-md text-primary-container">Atestados</p>
+            </div>
           </div>
         </div>
 
         {/* Lista de Alunos */}
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="space-y-2">
+        <div className="mx-auto max-w-4xl px-4">
+          <div className="space-y-2.5">
             {alunos.length === 0 ? (
-              <div className="text-center py-12 text-gray-400">
-                <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>Nenhum aluno nesta turma</p>
+              <div className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest py-12 text-center text-on-surface-variant">
+                <Users className="mx-auto mb-3 h-10 w-10 opacity-50" />
+                <p className="font-body text-body-md">Nenhum aluno nesta turma</p>
               </div>
             ) : (
               alunos.map((aluno) => {
@@ -731,55 +729,59 @@ const ChamadaPage: React.FC = () => {
                   <div
                     key={aluno.id}
                     onClick={() => toggleStatus(aluno.id)}
-                    className={`
-                    flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer
-                    transition-all duration-200 active:scale-[0.98]
-                    ${isPresente ? "bg-green-50 border-green-300" : ""}
-                    ${isFalta ? "bg-red-50 border-red-300" : ""}
-                    ${isAtestado ? "bg-blue-50 border-blue-300" : ""}
-                    ${temAtestadoAprovado ? "ring-2 ring-blue-400 ring-offset-1" : ""}
-                  `}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors duration-state-change ease-state-change active:scale-[0.99] ${
+                      isPresente ? "border-success/50 bg-success-container/25" : ""
+                    } ${
+                      isFalta ? "border-error/50 bg-error-container/35" : ""
+                    } ${
+                      isAtestado ? "border-primary-container/50 bg-primary-soft" : ""
+                    } ${
+                      temAtestadoAprovado ? "ring-2 ring-primary-container/50 ring-offset-1" : ""
+                    }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className={`
-                        h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm
-                        ${isPresente ? "bg-green-200 text-green-800" : ""}
-                        ${isFalta ? "bg-red-200 text-red-800" : ""}
-                        ${isAtestado ? "bg-blue-200 text-blue-800" : ""}
-                      `}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                          isPresente ? "bg-success-container text-on-success-container" : ""
+                        } ${
+                          isFalta ? "bg-error-container text-on-error-container" : ""
+                        } ${
+                          isAtestado ? "bg-primary-container text-on-primary" : ""
+                        }`}
                       >
                         {isPresente && <Check className="h-5 w-5" />}
                         {isFalta && <X className="h-5 w-5" />}
                         {isAtestado && <FileText className="h-5 w-5" />}
                       </div>
-                      <div>
-                        <p className="font-semibold text-gray-800">{aluno.nome}</p>
+                      <div className="min-w-0">
+                        <p className="truncate font-label text-label-lg text-on-surface">{aluno.nome}</p>
                         <div className="flex items-center gap-2">
-                          <p className="text-xs text-gray-400">{aluno.matricula}</p>
+                          <p className="font-mono text-mono-md text-on-surface-variant tabular-nums">{aluno.matricula}</p>
                           {temAtestadoAprovado && (
-                            <Badge variant="outline" className="text-[10px] px-1 py-0 bg-blue-100 text-blue-700 border-blue-300">
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
                               Atestado aprovado
                             </Badge>
                           )}
                         </div>
                       </div>
                     </div>
-                    <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                    <div className="flex shrink-0 gap-1.5" onClick={e => e.stopPropagation()}>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9"
+                        className="h-9 w-9 text-on-surface-variant hover:bg-surface-container-lowest"
                         onClick={() => setShowObservacao({ alunoId: aluno.id, alunoNome: aluno.nome })}
+                        aria-label={`Observação de ${aluno.nome}`}
                       >
-                        <MessageSquare className="h-4 w-4 text-gray-400" />
+                        <MessageSquare className="h-4 w-4" />
                       </Button>
                       <Button
                         variant={isAtestado ? "default" : "outline"}
                         size="icon"
-                        className={`h-9 w-9 ${isAtestado ? "bg-blue-600 hover:bg-blue-700" : ""}`}
+                        className="h-9 w-9"
                         onClick={() => setStatusManual(aluno.id, isAtestado ? "presente" : "atestado")}
                         disabled={temAtestadoAprovado}
+                        aria-label={`Atestado de ${aluno.nome}`}
                       >
                         <FileText className="h-4 w-4" />
                       </Button>
@@ -791,34 +793,33 @@ const ChamadaPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Footer Fixo */}
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg z-30 p-4 safe-area-bottom">
-          <div className="max-w-4xl mx-auto">
+        {/* Barra Fixa Confirmar Chamada */}
+        <footer className="safe-area-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-outline-variant/70 bg-surface-container-lowest p-4">
+          <div className="mx-auto max-w-4xl">
             <Button
               onClick={handleSalvar}
               disabled={isSaving || alunos.length === 0 || anoFechado.bloqueado}
-              className="w-full h-14 text-lg font-bold rounded-xl shadow-lg"
-              style={{ backgroundColor: anoFechado.bloqueado ? '#9CA3AF' : corPrimaria }}
+              className="h-12 w-full rounded-lg bg-primary-container font-label text-label-lg text-on-primary hover:bg-primary"
             >
               {anoFechado.bloqueado ? (
                 <>
-                  <AlertTriangle className="h-5 w-5 mr-2" />
+                  <AlertTriangle className="mr-2 h-5 w-5" />
                   Ano Letivo Encerrado
                 </>
               ) : isSaving ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                   Salvando...
                 </>
               ) : (
                 <>
-                  <Save className="h-5 w-5 mr-2" />
+                  <Save className="mr-2 h-5 w-5" />
                   Confirmar Chamada ({alunos.length} alunos)
                 </>
               )}
             </Button>
           </div>
-        </div>
+        </footer>
 
 
         {/* Alert Dialog para atestado aprovado */}

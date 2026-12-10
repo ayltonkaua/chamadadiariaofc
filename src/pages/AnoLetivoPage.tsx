@@ -310,8 +310,8 @@ const AnoLetivoPage: React.FC = () => {
             {/* Header */}
             <div className="app-page-header">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Ano Letivo</h1>
-                    <p className="text-gray-500">Gerencie os anos letivos da escola</p>
+                    <h1 className="font-headline text-display-md-mobile text-on-surface sm:text-headline-lg">Ano Letivo</h1>
+                    <p className="mt-1 font-body text-body-md text-on-surface-variant">Gerencie os anos letivos da escola</p>
                 </div>
                 <div className="flex gap-2">
                     {turmasOrfas > 0 && !anoAtivo && (
